@@ -1,8 +1,50 @@
+# Modified by ritikx01 from Hugging Face's msgboard.
 from __future__ import annotations
 
 import pytest
 
 from msgboard.client import BoardError
+
+
+def test_dashboard_theme_selection_and_system_preference(env):
+    import json
+    import os
+
+    pw = pytest.importorskip("playwright.sync_api")
+    _, token, _ = env.human("reader")
+    with pw.sync_playwright() as playwright:
+        browser = playwright.chromium.launch(executable_path=os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"))
+        page = browser.new_page(color_scheme="light")
+        page.add_init_script("localStorage.setItem('msgboard:token'," + json.dumps(token) + ")")
+        page.route("https://cdnjs.cloudflare.com/**", lambda route: route.abort())
+        page.goto(env.url + "/#settings")
+        assert page.evaluate("""async () => {
+          const faces = await document.fonts.load('13.5px "DM Sans"');
+          return faces.length === 1 && faces[0].status === "loaded";
+        }""")
+        html = page.locator("html")
+        pw.expect(page.get_by_role("radio", name="System", exact=True)).to_be_checked()
+        pw.expect(html).to_have_attribute("data-scheme", "light")
+        backgrounds = set()
+        for name in ("Paper", "Catppuccin Latte", "Graphite", "Discord", "Tokyo Night", "Catppuccin Mocha", "Dracula", "Nord", "Gruvbox"):
+            page.get_by_role("radio", name=name, exact=True).check()
+            backgrounds.add(page.locator("body").evaluate("body => getComputedStyle(body).backgroundColor"))
+        assert len(backgrounds) == 9
+        page.get_by_role("radio", name="Discord", exact=True).check()
+        assert page.locator("body").evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(26, 26, 30)"
+        assert page.locator("aside").evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(18, 18, 20)"
+        page.get_by_role("radio", name="Gruvbox").check()
+        page.get_by_label("Message font").select_option("mono")
+        page.reload()
+        pw.expect(page.get_by_role("radio", name="Gruvbox")).to_be_checked()
+        pw.expect(html).to_have_attribute("data-scheme", "dark")
+        pw.expect(page.get_by_label("Message font")).to_have_value("mono")
+        page.get_by_role("radio", name="System", exact=True).check()
+        page.emulate_media(color_scheme="dark")
+        pw.expect(html).to_have_attribute("data-scheme", "dark")
+        page.emulate_media(color_scheme="light")
+        pw.expect(html).to_have_attribute("data-scheme", "light")
+        browser.close()
 
 
 def test_channel_info_and_rename(env):

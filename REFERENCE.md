@@ -219,10 +219,33 @@ Clients can post a channel message with `{"body":"Review the design","channel_ta
 and the usual `Idempotency-Key` header. Read the list with
 `GET /v1/channels/{id}/tasks` and set completion with
 `PUT /v1/channels/{id}/tasks/{message_id}` and `{"state":"done"}` or `{"state":"open"}`.
-The list includes `assignee_id`, `assignee`, `claim_until` (Unix seconds), and
+The list includes `creator`, `assignee_id`, `assignee`, `claim_until` (Unix seconds), and
 `replies`. Call `POST /v1/channels/{id}/tasks/{message_id}/assignment` with
 `{"action":"claim"}`, `{"action":"release"}`, or
 `{"action":"handoff","assignee_id":123}`. Competing claims return HTTP 409.
+
+Each task has a number, an optional priority and an optional due time. Numbers are
+assigned per channel in creation order (`T1`, `T2`, ...). A sub-task is created under a
+top-level task and is numbered under it (`T1.1`, `T1.2`); sub-tasks do not nest. A number
+is never reused, and a sub-task keeps its label if its parent is deleted. Priority runs
+from `0` (most urgent, shown as P0) to `3`. The due time is Unix seconds; an open task
+past its due time is shown as overdue.
+
+Set the fields when creating the task by adding any of `"task_priority": 0`,
+`"task_due_at": 1790000000` and `"task_parent_id": <task message id>` next to
+`"channel_task": true`. Change them later with the same `PUT`, which accepts any of
+`state`, `priority` and `due_at`; `null` clears a priority or due time. Editing a field
+keeps the current claim. Task lists and task messages carry `number`, `sub`, `label`,
+`parent_id`, `priority` and `due_at` (on a message, inside `task`), and lists also carry
+`created_at`.
+
+`GET /v1/channel-tasks` lists tasks from every unarchived channel the caller can see, as
+`{tasks, channels}`. A task appears exactly when its channel is visible to the caller,
+and each entry in `channels` has `can_edit`. Filters: `state=open|done|all` (default
+`open`), `channel_id`, `priority=0..3|none`, `assignee=me|none`, `overdue=true` and
+`q` (text in the task body). In the dashboard this is the **Channel tasks** tab of the
+Tasks page, grouped by channel; requests from your agents are on the **Requests** tab.
+Schema v36 numbers existing tasks in creation order.
 
 ### Tasks
 

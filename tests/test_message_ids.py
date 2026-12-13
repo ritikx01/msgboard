@@ -51,8 +51,9 @@ def test_message_id_migration_preserves_history_and_deleted_ids(legacy_db, empty
     assert db.migrate(conn, path) == db.SCHEMA_VERSION
     assert [tuple(r) for r in conn.execute(f"SELECT {columns} FROM messages ORDER BY id")] == before
     migrated_objects = [tuple(r) for r in conn.execute(schema)]
-    assert [obj for obj in migrated_objects if obj[1] != "messages_channel_tasks"] == objects
-    assert any(obj[:2] == ("index", "messages_channel_tasks") for obj in migrated_objects)
+    task_indexes = {"messages_channel_tasks", "messages_task_numbers"}
+    assert [obj for obj in migrated_objects if obj[1] not in task_indexes] == objects
+    assert {obj[1] for obj in migrated_objects if obj[0] == "index"} >= task_indexes
     assert conn.execute("SELECT count(*) FROM messages WHERE task_state IS NOT NULL").fetchone()[0] == 0
     assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
     assert list(path.parent.glob(f"board.db.pre-v{db.SCHEMA_VERSION}-*.bak"))

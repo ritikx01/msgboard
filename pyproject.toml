@@ -1,3 +1,4 @@
+# Modified by ritikx01 from Hugging Face's msgboard.
 [build-system]
 requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
@@ -31,5 +32,10 @@ addopts = "-m 'not live'"
 markers = ["live: deploys real Spaces on the Hub; opt in with -m live"]
 
 [tool.setuptools.package-data]
-msgboard = ["dashboard.html"]
+msgboard = [
+    "dashboard.html",
+    "vendor/marked-12.0.2.js", "vendor/marked-LICENSE.txt",
+    "vendor/dompurify-3.5.1.js", "vendor/dompurify-LICENSE.txt",
+    "vendor/dm-sans-5.3.1.woff2", "vendor/dm-sans-LICENSE.txt",
+]
 "msgboard.space" = ["Dockerfile", "README.md"]

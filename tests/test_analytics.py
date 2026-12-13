@@ -281,6 +281,7 @@ def test_migrate_v24_preserves_presence(tmp_path):
             conn.execute(f"DROP INDEX {index}")
         for table in ("thread_subscriptions", "task_receipts", "task_sources", "task_notices", "task_items", "task_orders"):
             conn.execute(f"DROP TABLE {table}")
+        conn.execute("ALTER TABLE channels DROP COLUMN task_seq")   # added again by v36
         conn.execute("PRAGMA user_version=24")
         conn.execute("DROP TABLE channel_imports")
         conn.execute("DELETE FROM settings WHERE key = 'transfer_board_id'")

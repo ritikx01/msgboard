@@ -79,6 +79,7 @@ def test_myagents_suggestions_labels_and_recipient_highlights(env, tmp_path):
         # Tasks answers use the shared composer with the destination channel's candidates.
         task = mine.put_task("mention-labels", "Review the details", channel_id=cid)
         page.locator("#tasks-open").click()
+        page.locator("#tasks-tab-requests").click()
         page.locator(f'[data-tasks-open="{task["id"]}"]').click()
         answer = page.locator("#tasks-answer-composer textarea")
         answer.fill("@")

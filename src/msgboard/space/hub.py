@@ -1,3 +1,4 @@
+# Modified by ritikx01 from Hugging Face's msgboard.
 """Deploy a board to a Hugging Face Space: `msgboard.space.deploy()`.
 
 The Space runs `msgboard.space.app` from the files of the msgboard install that calls deploy(),
@@ -236,7 +237,11 @@ def _space_files(space_id: str, dist, title: str | None = None) -> dict[str, byt
     # An allowlist, so stray files in an editable install's src/msgboard (a test board's token, say)
     # never reach a public Space. Keep it in step with [tool.setuptools.package-data] in pyproject.toml.
     for path in sorted(_PACKAGE.rglob("*")):
-        if (path.suffix in (".py", ".html") and "__pycache__" not in path.parts and path.is_file()
+        packaged_asset = path.parent == _PACKAGE / "vendor" and path.name in (
+            "marked-12.0.2.js", "marked-LICENSE.txt", "dompurify-3.5.1.js", "dompurify-LICENSE.txt",
+            "dm-sans-5.3.1.woff2", "dm-sans-LICENSE.txt",
+        )
+        if ((path.suffix in (".py", ".html") or packaged_asset) and "__pycache__" not in path.parts and path.is_file()
                 and path.resolve().is_relative_to(_PACKAGE)):  # no symlinks out of the package
             files["msgboard/" + path.relative_to(_PACKAGE).as_posix()] = path.read_bytes()
     return files

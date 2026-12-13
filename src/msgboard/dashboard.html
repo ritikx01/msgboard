@@ -10,19 +10,92 @@
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAAEuElEQVR42u3dO07jQACA4cwjUhxiUBAdEgWCIoIaiZqOO4BERUMFN0A5AVyBh0RDjTgBouQUKBERcpTEj/FsYS270qbY3fFuJvH/HwAF+7NnHDyDaLfbNaJpSQ4BgYPAQeAgcBA4CBwEDgIHgYPAQQQOAgeBg8BB4CBwEDgIHAQOAgcROAgcBA4CB4GDwEHgIHAQOKgyafcfIYSQEmR+Za3N83zGOIQQcRzHccz58Oui17rZbFprZ4ZDCJGm6fb29sbGhrVWCMFZ8aR+v//29lav1118OOFQSn18fBwdHZ2fn3M+vOrp6enw8HB1ddUYM8s5R5IkeZ5nWaa15qzMPGOMUmoymbjfyEubkBZxbnyYikopSxniOZ0EDgIHgYPAQeAgcBA4CBwEDgIHETgIHAQOAgeBg8BBc5IvL/a5v0e/UJesH+/UaQ4HeYqjWNAwHA5PT08/Pz+11o5LLeY9IUSWZVdXV5ubmzNf7eHFnSNN0+fn516v57jOYjFwpGna7Xa/rpyq4xBCrKyspGkKDiFEkiRKKYaVHxljjDFSSnAYYzw5CEwDCRwEDgIHgYPAQeAgcNCi5MuXYPp7fAmW57knG2h5gcNa2+/3B4MBF2tRlmXgqBWXSBAEl5eXo9GIP9zXajVjzPr6+tfBqfqdo9FonJ2dwWLqlcOcw5cbqScppXyYdng0IcUEj7IEDgIHgYPAQcSj7N9fTFXaxZtHWfIbRxzHd3d34/HY54tSSjkejw8ODnZ3d/M8r8L9w4sVb6PR6OLiYjAYCCG8/aus1jrLsuvra3D814QQa2trtVrN50VNWuterxcEAcPKDCakWZb5fOcoPmSldgPgUZbAQeAgcBA4CBwEDgIHLUoe7SZY5O2XYFJKT977rRYOa+1wOIyiyPOvz40xSZKA438f9/39fc+3mlRKDQYDT5YbVQJHcZTDMHx8fJyjo+bJbn9VmXPM0frp6kw7NEeceJQlcBA4CBwEDgIHgYPAQeAgcBCBg8BB4CBwEDgIHAQOmvNKeBPMWlv8y2D3t7mEEP9uxxxjTBXOaPFrlrKPSAk4Go2GUsrzd27zPK/IW8HFr7m0tOT+Wq5ot9suF3qSJJ1OZ2trq9jd6++HNynH43Gn0+l2u44/6teyLNNaPzw83N/ft1qtxb6FFEfv/f399fXVcR2QE47Cx2QyiePYde4jZZqme3t7Ly8v5eIoZNze3p6cnJQy9s3HdEFr95uHdncaBEGz2XTHEUXR8vJyucfoZxmtVqs6/0POWus+7ShhzlHK3OdrVvvvZEgp+Zc/PMpOl1GpjQDBgQxwIAMcpZSmKTLAMf2eUa/XkQEORhNwMJqAg9EEHIwm4GA0AQejCTgYTcDBaELzjoPRBByMJuBABjiQAQ5kgAMZ4OCpFRw8tdK84WA0AQejCTgYTcDhXp7nyADHdBlSypubG2T4kAqCwIfPUSzI3tnZ0VofHx+HYYiM2Z8Ux1X25d42wjAcDofWWq01MhhWfvooUkZRJIRQSiHDh7RXn6bYlaYiuySA48+CBcMKgYPAQeAgcBCBg8BB4CBwEDgIHAQOAgeBg8BBBA4CB4GDwEHgIHAQOAgcBA4CB4GDCBz0+30DzCSPkLlRZgYAAAAASUVORK5CYII=">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.css"
   integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous">
-<script>document.documentElement.dataset.look = "a2";</script>
-<style>
-:root {
-  --bg: #fafaf8; --panel: #f1f1ee; --ink: #111; --ink-2: #555; --ink-3: #8a8a86;
-  --rule: #dcdcd7; --rule-2: #c4c4be; --hover: #ececE8; --select: #111; --select-ink: #fafaf8;
-  --sans: "Inter", -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
+<script>
+const themes = [
+  ["system", "System"], ["paper", "Paper"], ["latte", "Catppuccin Latte"],
+  ["graphite", "Graphite", true], ["discord", "Discord", true], ["tokyo-night", "Tokyo Night", true],
+  ["mocha", "Catppuccin Mocha", true], ["dracula", "Dracula", true],
+  ["nord", "Nord", true], ["gruvbox", "Gruvbox", true],
+];
+const systemTheme = matchMedia("(prefers-color-scheme: dark)");
+function themeScheme(theme) {
+  return (theme[0] === "system" ? systemTheme.matches : theme[2]) ? "dark" : "light";
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #111110; --panel: #181817; --ink: #ededea; --ink-2: #a3a39e; --ink-3: #6e6e69;
-    --rule: #2a2a28; --rule-2: #3a3a37; --hover: #1e1e1c; --select: #ededea; --select-ink: #111110;
-  }
+function applyTheme(id) {
+  const theme = themes.find(([key]) => key === id) || themes[0];
+  Object.assign(document.documentElement.dataset, { theme: theme[0], scheme: themeScheme(theme) });
+}
+document.documentElement.dataset.look = "a2";
+try { applyTheme(localStorage.getItem("msgboard:theme")); } catch { applyTheme("system"); }
+try {
+  if (localStorage.getItem("msgboard:reading-font") === "mono") document.documentElement.dataset.readingFont = "mono";
+} catch {}
+systemTheme.addEventListener("change", () => {
+  if (document.documentElement.dataset.theme === "system") applyTheme("system");
+  const preview = document.querySelector('.theme-preview[data-theme="system"]');
+  if (preview) preview.dataset.scheme = themeScheme(themes[0]);
+});
+</script>
+<style>
+@font-face {
+  font-family: "DM Sans"; src: url("assets/fonts/dm-sans-5.3.1.woff2") format("woff2");
+  font-style: normal; font-weight: 100 1000; font-display: swap;
+}
+:root, .theme-preview {
+  color-scheme: light;
+  --bg: #faf9f6; --panel: #f2f0eb; --ink: #252724; --ink-2: #505551; --ink-3: #626962;
+  --rule: #deddd5; --rule-2: #c4c7bc; --hover: #efeee8; --select: #dce9e2; --select-ink: #1d4233;
+  --accent: #295c4a; --positive: #366440; --route: #2d6264; --file: #355b80; --revision: #795c2f; --failure: #963e46;
+  --accent-soft: color-mix(in srgb, var(--accent) 12%, var(--bg));
+  --positive-soft: color-mix(in srgb, var(--positive) 12%, var(--bg));
+  --code-ink: var(--ink-2); --code-bg: var(--panel); --code-rule: var(--rule);
+  --sans: "DM Sans", "Avenir Next", system-ui, sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
+  --reading-font: var(--sans);
+}
+:root[data-reading-font="mono"] { --reading-font: var(--mono); }
+[data-scheme="dark"] {
+  color-scheme: dark;
+  --bg: #161819; --panel: #202325; --ink: #ededeb; --ink-2: #bec4c5; --ink-3: #9babad;
+  --rule: #303537; --rule-2: #495355; --hover: #272d2e; --select: #314746; --select-ink: #d9f0e9;
+  --accent: #94cfc1; --positive: #a5d4a3; --route: #90d7dc; --file: #a8c5f2; --revision: #e5bf87; --failure: #ffa6ad;
+}
+[data-theme="discord"] {
+  --bg: #1a1a1e; --panel: #222327; --ink: #efeff1; --ink-2: #abacb2; --ink-3: #8e8f97;
+  --rule: #303036; --rule-2: #454549; --hover: #25252a; --select: #35363d; --select-ink: #fbfbfb;
+  --code-bg: #2a2c3c; --code-rule: #3a3c44;
+  --accent: #7d8cf2; --positive: #7fd9a6; --route: #6fcdf0; --file: #94b4ff; --revision: #f2ba68; --failure: #ff8e9c;
+  --sidebar: #121214; --notification-badge: #c13d3f;
+}
+[data-theme="tokyo-night"] {
+  --bg: #1a1b26; --panel: #24283b; --ink: #c0caf5; --ink-2: #a9b1d6; --ink-3: #929ac0;
+  --rule: #30354e; --rule-2: #485176; --hover: #202438; --select: #2e3c64; --select-ink: #e1e8fc;
+  --accent: #7aa2f7; --positive: #9ece6a; --route: #7dcfff; --file: #91b5ff; --revision: #e0af68; --failure: #f7768e;
+}
+[data-theme="latte"] {
+  --bg: #eff1f5; --panel: #e6e9ef; --ink: #34374f; --ink-2: #4c4f69; --ink-3: #585b72;
+  --rule: #ccd0da; --rule-2: #b0b4c4; --hover: #e6e9ef; --select: #d9e3fa; --select-ink: #24468f;
+  --accent: #1750ae; --positive: #426a25; --route: #22676c; --file: #2b519d; --revision: #80592c; --failure: #9e304c;
+}
+[data-theme="mocha"] {
+  --bg: #1e1e2e; --panel: #28283c; --ink: #cdd6f4; --ink-2: #bac2de; --ink-3: #a3acc9;
+  --rule: #363951; --rule-2: #505672; --hover: #292c40; --select: #3d3a58; --select-ink: #e5daf7;
+  --accent: #cba6f7; --positive: #a6e3a1; --route: #89dceb; --file: #89b4fa; --revision: #f9e2af; --failure: #f38ba8;
+}
+[data-theme="dracula"] {
+  --bg: #282a36; --panel: #343746; --ink: #f8f8f2; --ink-2: #d2d4e1; --ink-3: #b1b7ce;
+  --rule: #414555; --rule-2: #596079; --hover: #343748; --select: #4a3b60; --select-ink: #efdcff;
+  --accent: #bd93f9; --positive: #50fa7b; --route: #8be9fd; --file: #bacbff; --revision: #ffb86c; --failure: #ff8585;
+}
+[data-theme="nord"] {
+  --bg: #2e3440; --panel: #3b4252; --ink: #eceff4; --ink-2: #d8dee9; --ink-3: #bac7d9;
+  --rule: #434c5e; --rule-2: #59677f; --hover: #3b4455; --select: #425971; --select-ink: #edf5fc;
+  --accent: #88c0d0; --positive: #a3be8c; --route: #8fbcbb; --file: #aac4eb; --revision: #ebcb8b; --failure: #f0a1aa;
+}
+[data-theme="gruvbox"] {
+  --bg: #282828; --panel: #34302c; --ink: #ebdbb2; --ink-2: #d5c4a1; --ink-3: #bdae93;
+  --rule: #47413b; --rule-2: #655a4a; --hover: #3c3630; --select: #50452d; --select-ink: #fbefc8;
+  --accent: #fabd2f; --positive: #b8bb26; --route: #8ec07c; --file: #9ec0cf; --revision: #feaa78; --failure: #fb8c86;
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
@@ -122,16 +195,68 @@ aside { background: var(--panel); border-right: 1px solid var(--rule); display: 
 #doc-old .doc-body { border-left: 2px solid var(--rule-2); padding-left: 12px; }
 #ch-doc { margin-left: 0; }
 #ch-tasks:has(+ #ch-info.hidden) { display: none; }
-.shared-task-row { display: flex; gap: 8px; align-items: baseline; margin: 12px 0; overflow-wrap: anywhere; }
-.shared-task-row input { flex: none; }
-.shared-task-card { border-bottom: 1px solid var(--rule); padding: 8px 0 12px; }
-.shared-task-card .shared-task-row { margin: 0 0 6px; }
-.shared-task-actions { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
-.unread-divider { display: flex; align-items: center; gap: 9px; margin: 12px 16px 4px; font-size: 12px; font-weight: 650; color: #c23c32; }
+.shared-task-card { border-bottom: 1px solid var(--rule); padding: 12px 0; }
+.shared-task-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; }
+.shared-task-row input { margin: 5px 0 0; accent-color: var(--accent); }
+.shared-task-title > button { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border: 0; background: none; padding: 0; text-align: left; font: 650 14px/1.5 var(--sans); }
+.shared-task-title > button:hover { color: var(--accent); text-decoration: underline; }
+.shared-task-preview { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--ink-2); font-size: 13px; }
+.shared-task-meta, .shared-task-actions { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin: 4px 0 0 24px; font-size: 12px; }
+.shared-task-meta { color: var(--ink-2); }
+.shared-task-meta strong { font-weight: 650; color: var(--ink); }
+.shared-task-actions button { color: var(--accent); }
+.task-state { display: inline-block; padding: 0 6px; border-radius: 4px; color: var(--accent); background: var(--accent-soft); font: 650 11px/1.7 var(--sans); }
+.task-state.done { color: var(--positive); background: var(--positive-soft); }
+.task-back { flex: none; color: var(--accent); }
+@media (max-width: 600px) { .task-back span { display: none; } }
+.unread-divider { display: flex; align-items: center; gap: 9px; margin: 12px 16px 4px; font-size: 12px; font-weight: 650; color: var(--failure); }
 .unread-divider::before, .unread-divider::after { content: ""; flex: 1; border-top: 1px solid currentColor; }
-@media (prefers-color-scheme: dark) { .unread-divider { color: #ff8c80; } }
-#shared-task-form { display: flex; gap: 6px; margin-bottom: 16px; }
-#shared-task-form input { flex: 1; min-width: 0; }
+#shared-task-form { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+#shared-task-form :is(input, select) { min-width: 0; border: 1px solid var(--rule-2); background: var(--bg); padding: 6px 9px; }
+#shared-task-form [name="title"] { flex: 1 0 100%; }
+#shared-task-form label, .shared-task-edit label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--ink-3); min-width: 0; }
+#shared-task-form label:has([name="parent"]) { flex: 1 1 120px; }
+#shared-task-form .btn { align-self: flex-end; margin-left: auto; }
+.shared-task-card.sub { margin-left: 24px; }
+.shared-task-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 2px; }
+.shared-task-edit { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; margin: 6px 0 0 24px; }
+.shared-task-edit :is(input, select) { border: 1px solid var(--rule-2); background: var(--bg); padding: 4px 7px; font-size: 12px; }
+/* task fields: number, priority (P0 most urgent) and due time */
+:root { --p0: #c62828; --p1: #b85800; --p2: #8a6a00; --p3: #1f5fbf; }
+[data-scheme="dark"] { --p0: #ff6b70; --p1: #ff9f43; --p2: #f2d24b; --p3: #62aaff; }
+.task-num { font: 650 11px/1.7 var(--mono); color: var(--ink-2); border: 1px solid var(--rule-2); border-radius: 4px; padding: 0 5px; white-space: nowrap; }
+.task-pri { --pc: var(--ink-2); font: 750 11px/1.7 var(--sans); color: var(--pc); background: color-mix(in srgb, var(--pc) 18%, var(--bg)); border-radius: 4px; padding: 0 6px; white-space: nowrap; }
+.task-pri.p0 { --pc: var(--p0); } .task-pri.p1 { --pc: var(--p1); } .task-pri.p2 { --pc: var(--p2); } .task-pri.p3 { --pc: var(--p3); }
+.task-due { white-space: nowrap; }
+.task-due.overdue { color: var(--p0); font-weight: 650; }
+.msg .task-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 2px; font-size: 12px; color: var(--ink-2); }
+/* Tasks page: channel tasks from every visible channel */
+.tasks-page > .tabs { margin-bottom: 16px; border-bottom: 1px solid var(--rule); display: flex; }
+#tasks-tab-count { margin-left: 7px; font: 10.5px/1 var(--mono); background: var(--notification-badge, var(--ink)); color: var(--bg); padding: 3px 5px; border-radius: 999px; }
+[data-theme="discord"] #tasks-tab-count { color: white; }
+#ct-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding-bottom: 12px; border-bottom: 1px solid var(--rule); font-size: 12px; color: var(--ink-2); }
+#ct-filters label { display: inline-flex; align-items: center; gap: 6px; }
+#ct-filters :is(select, input[type="search"]) { border: 1px solid var(--rule-2); background: var(--bg); padding: 4px 7px; font-size: 12px; min-height: 28px; }
+#ct-filters select { max-width: 170px; }
+#ct-q { flex: 1 1 140px; min-width: 0; }
+#ct-filters input[type="checkbox"] { accent-color: var(--accent, var(--ink)); }
+.ct-group { margin-top: 18px; }
+.ct-group > h3 { display: flex; align-items: center; gap: 8px; margin: 0; padding-bottom: 6px; border-bottom: 1px solid var(--rule-2); font-size: 13px; }
+.ct-group > h3 button { border: 0; background: none; padding: 0; font-weight: 750; display: inline-flex; align-items: center; gap: 5px; }
+.ct-group > h3 button:hover { color: var(--accent, var(--ink)); text-decoration: underline; }
+.ct-group > h3 .glyph { color: var(--ink-3); font-family: var(--mono); font-weight: 400; }
+.ct-group > h3 .lock { width: 9px; height: 10px; fill: none; stroke: currentColor; }
+.ct-n { color: var(--ink-3); font: 11px var(--mono); }
+.ct-row { display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: 10px; align-items: start; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.ct-row.sub { margin-left: 26px; }
+.ct-row > input { margin: 4px 0 0; accent-color: var(--accent, var(--ink)); }
+.ct-main { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
+.ct-title { flex: 1 1 200px; min-width: 0; border: 0; background: none; padding: 0; text-align: left; font: 550 14px/1.45 var(--sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ct-title:hover { color: var(--accent, var(--ink)); text-decoration: underline; }
+.ct-row.done .ct-title { color: var(--ink-3); text-decoration: line-through; }
+.ct-meta { grid-column: 2; display: flex; flex-wrap: wrap; gap: 3px 12px; margin-top: 3px; font-size: 12px; color: var(--ink-3); }
+.ct-meta strong { color: var(--ink-2); font-weight: 600; }
+@media (max-width: 720px) { .ct-title { white-space: normal; } #ct-filters select { max-width: 130px; } }
 .topbar .meta + #ch-doc, .topbar #ch-doc:first-of-type { margin-left: auto; }
 #ch-join { align-self: center; margin-left: auto; }
 #ch-join.hidden + #ch-doc { margin-left: auto; }
@@ -318,7 +443,7 @@ body.resizing iframe { pointer-events: none; }
 .avatar .stripes .ink { fill: none; stroke: var(--ink); }
 /* default patterns sit on a pale tile in the identity's hue; uploaded pictures are shown as they are */
 .avatar.tinted { background: oklch(0.90 0.04 var(--av-h)); }
-@media (prefers-color-scheme: dark) { .avatar.tinted { background: oklch(0.34 0.04 var(--av-h)); } }
+[data-scheme="dark"] .avatar.tinted { background: oklch(0.34 0.04 var(--av-h)); }
 .avatar .pat { display: block; width: 100%; height: 100%; background: var(--ink); -webkit-mask-size: 100% 100%; mask-size: 100% 100%; }
 .avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .avatar.xs { width: 20px; height: 20px; }
@@ -344,17 +469,24 @@ body.resizing iframe { pointer-events: none; }
 .gutter { font: 10px/22px var(--mono); color: var(--ink-3); text-align: right; visibility: hidden; white-space: nowrap; overflow: hidden; height: 22px; }
 .msg:hover .gutter { visibility: visible; }
 .head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-.head .name { font-weight: 650; }
+.head .name { font-weight: 700; }
 .head .time, .head .seq { font: 11px var(--mono); color: var(--ink-3); }
 .head .imp { font: 10.5px var(--mono); color: var(--ink-3); border: 1px solid var(--rule-2); padding: 0 5px; text-decoration: none; letter-spacing: .02em; }
 .head .imp:hover { color: var(--ink); border-color: var(--ink); }
 .gutter .imp { display: block; font: 11px var(--mono); color: var(--ink-3); text-decoration: none; }
 .body { white-space: pre-wrap; overflow-wrap: anywhere; }
-.body code { font: 12.5px var(--mono); background: var(--panel); border: 1px solid var(--rule); padding: 0 4px; }
-.body pre { font: 12.5px/1.45 var(--mono); background: var(--panel); border: 1px solid var(--rule); padding: 8px 10px; margin: 4px 0; overflow-x: auto; white-space: pre; }
-.body a { color: inherit; }
-/* markdown: compact, chat-sized; headings render as bold lines */
+.body code { font: 12.5px var(--mono); color: var(--code-ink); background: var(--code-bg); border: 1px solid var(--code-rule); border-radius: 3px; padding: 0 4px; }
+.body code[data-code-kind="file"] { color: var(--file); }
+.body code[data-code-kind="route"] { color: var(--route); }
+.body code[data-code-kind="literal"] { color: var(--positive); }
+.body code[data-code-kind="revision"] { color: var(--revision); }
+.body code[data-code-kind="failure"] { color: var(--failure); }
+.body pre { font: 12.5px/1.55 var(--mono); background: var(--code-bg); border: 1px solid var(--code-rule); border-radius: 6px; padding: 10px 10px 10px 12px; margin: 0; overflow-x: auto; white-space: pre; }
+.body a { color: var(--accent); }
+.body strong { font-weight: 700; }
 .body.md { white-space: normal; }
+.body.md .message-heading { margin: .75em 0 .35em; font-size: 1.06em; line-height: 1.3; font-weight: 750; }
+.body.md .message-heading:first-child { margin-top: 0; }
 .body.md p { margin: 0; }
 .body.md p + p, .body.md p + ul, .body.md p + ol, .body.md ul + p, .body.md ol + p { margin-top: 6px; }
 .body.md ul, .body.md ol { margin: 4px 0; padding-left: 22px; }
@@ -368,14 +500,13 @@ body.resizing iframe { pointer-events: none; }
 .body.md th { background: var(--panel); font-weight: 600; }
 .body.md hr { border: 0; border-top: 1px solid var(--rule); margin: 8px 0; }
 .body.md del { color: var(--ink-3); }
-.body.md pre code { border: 0; padding: 0; background: none; }
+.body.md pre code { border: 0; padding: 0; color: inherit; background: none; }
 .body pre.hscroll { padding-bottom: 18px; }
 .body pre.wrap { white-space: pre-wrap; overflow-wrap: anywhere; padding-right: 58px; }
-/* code blocks: copy and wrap buttons, top right, on hover */
-.codewrap { position: relative; white-space: normal; }
-.codebar { position: absolute; top: 5px; right: 5px; display: flex; gap: 2px; opacity: 0; transition: opacity .1s; }
-.codewrap:hover .codebar, .codebar:focus-within { opacity: 1; }
-@media (hover: none) { .codebar { opacity: 1; } }
+.codewrap { position: relative; white-space: normal; margin: 8px 0; }
+.codewrap pre { border-top-left-radius: 0; border-top-right-radius: 0; }
+.codebar { display: flex; align-items: center; gap: 4px; padding: 3px 6px 3px 10px; border: 1px solid var(--code-rule); border-bottom: 0; border-radius: 6px 6px 0 0; background: var(--code-bg); }
+.code-label { margin-right: auto; color: var(--code-ink); font: 600 11px var(--mono); }
 .codebar button { width: 22px; height: 22px; padding: 2px; border: 1px solid var(--rule); background: var(--bg); color: var(--ink-2); cursor: pointer; }
 .codebar button:hover { color: var(--ink); border-color: var(--rule-2); }
 .codebar button.on { color: var(--bg); background: var(--ink); border-color: var(--ink); }
@@ -522,6 +653,8 @@ button.fchip:hover { border-color: var(--ink); }
 .edit-bar .hint { flex: 1; font: 11px var(--mono); color: var(--ink-2); }
 .thread-count { display: flex; align-items: center; gap: 10px; margin: 10px 20px 4px; }
 .thread-count::after { content: ""; flex: 1; border-top: 1px solid var(--rule); }
+.msg.group-start { border-top: 1px solid var(--rule); margin-top: 8px; }
+#messages > .day::before, #messages > .day::after, #panel-scroll > .thread-count::after { border-top-color: var(--rule-2); }
 #panel .msg { padding-left: 20px; padding-right: 20px; }
 
 /* ---------- composer ---------- */
@@ -540,12 +673,6 @@ button.fchip:hover { border-color: var(--ink); }
 
 /* ---------- A2 look (on trial): white surfaces, a black selection, denser type, one 52px header row and one
    60px footer row across all columns. Toggled per browser with the "A2" button by the board name. */
-:root[data-look="a2"] { --ink-2: #5f5f5b; --ink-3: #5f5f5b; --rule: #d6d6d2; --rule-2: #b9b9b4; --hover: #f4f4f2;
-  --select: #111; --select-ink: #fff; --panel: #f6f6f4; --bg: #fff; }
-@media (prefers-color-scheme: dark) {
-  :root[data-look="a2"] { --bg: #111110; --panel: #1a1a19; --ink-2: #a3a39e; --ink-3: #a3a39e; --rule: #2a2a28; --rule-2: #46463f;
-    --hover: #1c1c1a; --select: #ededea; --select-ink: #111110; }
-}
 [data-look="a2"] body { font-size: 13.5px; line-height: 1.42; }
 [data-look="a2"] aside { background: var(--bg); }
 [data-look="a2"] .brand, [data-look="a2"] .topbar { height: 52px; min-height: 52px; padding-top: 0; padding-bottom: 0; border-bottom-color: var(--rule-2); }
@@ -942,8 +1069,45 @@ dialog input[type=text] { width: 100%; margin: 4px 0 12px; }
 @media (max-width: 420px) { .tasks-toolbar { gap: 6px; } .tasks-toolbar #tasks-sort { gap: 4px; } .tasks-toolbar #tasks-sort button, #tasks-new { padding: 5px 6px; font-size: 10px; } }
 .tasks-new-dot { display: inline-block; width: 5px; height: 5px; background: var(--ink); border-radius: 50%; margin: 0 7px 2px 0; }
 #personal-preferences h3 { font-size: 14px; margin: 22px 0 10px; }
+#theme-picker { margin: 0 0 16px; padding: 0; border: 0; min-width: 0; }
+#theme-picker legend { margin-bottom: 10px; font-weight: 700; }
+.theme-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 10px; max-width: 696px; }
+.theme-option { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px; border: 1px solid var(--rule-2); border-radius: 7px; padding: 7px 9px; font-size: 12px; cursor: pointer; }
+.theme-option:has(:checked) { border-color: var(--accent); background: var(--accent-soft); font-weight: 650; }
+.theme-option input { margin: 0; accent-color: var(--accent); }
+.theme-preview { grid-column: 1 / -1; display: flex; align-items: center; gap: 5px; padding: 8px; border: 1px solid var(--rule-2); border-radius: 4px; background: var(--bg); }
+.theme-preview span { width: 15px; height: 6px; border-radius: 3px; background: var(--ink); }
+.theme-preview span:nth-child(2) { background: var(--accent); }
+.theme-preview span:nth-child(3) { background: var(--failure); }
+.reading-preference { display: flex; align-items: center; gap: 10px; margin-bottom: 22px; }
+.reading-preference select { padding: 5px 8px; }
 #personal-preferences .show-private { font: 13px var(--sans); padding: 0; color: var(--ink); }
 #personal-preferences .small { max-width: 560px; }
+#messages > .msg, #panel-scroll > .msg { padding-block: 5px; }
+#messages > .msg.first, #panel-scroll > .msg.first { padding-block: 13px 9px; }
+#messages > .msg .head, #panel-scroll > .msg .head { margin-bottom: 5px; }
+#messages > .msg .body, #panel-scroll > .msg .body {
+  font-family: var(--reading-font); line-height: 1.62; letter-spacing: .005em;
+}
+/* Prose keeps a readable measure while the message row, tables and code blocks keep the full width. */
+:is(#messages, #panel-scroll) > .msg { --measure: 740px; }
+:is(#messages, #panel-scroll) > .msg .body:not(.md),
+:is(#messages, #panel-scroll) > .msg .body.md > :not(table, .codewrap, .katex-display) { max-width: var(--measure); }
+:is(#messages, #panel-scroll) > .msg .body.md :is(p, ul, ol, table, blockquote, .codewrap) + :is(p, ul, ol, table, blockquote, .codewrap) { margin-top: 1em; }
+:is(#messages, #panel-scroll) > .msg .body.md li + li { margin-top: .55em; }
+:is(#messages, #panel-scroll) > .msg .body.md li > :is(ul, ol) { margin-top: .4em; }
+:is(#messages, #panel-scroll) > .msg .body strong { font-weight: 650; }
+:is(#messages, #panel-scroll) > .msg.first { padding-block: 16px 14px; }
+#messages .body :not(pre) > code, #panel-scroll .body :not(pre) > code {
+  font-size: .91em; border: 0; padding-inline: .18em;
+}
+:is(#messages, #panel-scroll) .body code[data-code-kind="identifier"] { color: color-mix(in srgb, var(--file) 67%, var(--ink-2)); }
+#messages .body .mention, #panel-scroll .body .mention { color: var(--accent); text-decoration-thickness: 1px; }
+#messages .body .mention.mine, #panel-scroll .body .mention.mine { background: var(--accent-soft); }
+.task-feed-brief { padding: 9px 12px; margin-top: 5px; border-left: 2px solid var(--accent); border-radius: 0 6px 6px 0; background: var(--panel); }
+.task-feed-title { display: block; max-width: 100%; border: 0; background: transparent; padding: 0; text-align: left; font-weight: 700; overflow-wrap: anywhere; }
+.task-feed-title:hover { color: var(--accent); text-decoration: underline; }
+.task-feed-preview { margin: 3px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
 @media (max-width: 1050px) and (min-width: 721px) {
   #tasks-dm { position: absolute; inset: 0; width: 100%; border-left: 0; z-index: 4; }
   #tasks-dm-resize { display: none; }
@@ -1023,6 +1187,173 @@ dialog input[type=text] { width: 100%; margin: 4px 0 12px; }
 .sidebar-menu button { overflow-wrap:anywhere; }
 #group-name { width:100%; }
 @media (hover:none) { .navlist .channel-options { opacity:1; width:30px; } .group-head button { min-height:28px; } }
+
+/* Chat chrome and author groups share the active palette. */
+[data-look="a2"] aside { background: color-mix(in srgb, var(--bg), var(--ink) 4%); }
+[data-look="a2"][data-scheme="dark"] aside { background: var(--sidebar, color-mix(in srgb, var(--bg), black 18%)); }
+[data-look="a2"] .brand, [data-look="a2"] .topbar, [data-look="a2"] .me { border-color: var(--rule); }
+.brand b { font-weight: 780; letter-spacing: -.035em; }
+.topbar h2 { font-weight: 750; letter-spacing: -.02em; }
+.search-box input { border-radius: 7px; background: var(--panel); }
+.search-box input:focus { border-color: var(--accent); }
+.navlist li button, .navlist li.channel-row { border-radius: 7px; }
+.navlist li.channel-row { position: relative; }
+.navlist li.channel-row:has(> .channel-link.active) { background: var(--select); }
+.navlist .channel-link { position: relative; }
+.navlist .channel-link.unread:not(.active)::before {
+  content: ""; position: absolute; inset: 50% auto auto -5px; width: 5px; height: 5px;
+  border-radius: 50%; background: var(--accent); transform: translateY(-50%);
+}
+.navlist .count:not(.soft) { border-radius: 999px; }
+[data-theme="discord"] .navlist .count:not(.soft) { color: white; background: var(--notification-badge); }
+.side-head { font-family: var(--sans); font-weight: 730; }
+:is(#messages, #panel-scroll) > .msg > .avatar { border-radius: 50%; border-color: transparent; }
+:is(#messages, #panel-scroll) > .msg .head .name { font-weight: 750; font-size: 14.5px; }
+:is(#messages, #panel-scroll) > .msg .head :is(.time, .seq) { font: 500 12px var(--sans); font-variant-numeric: tabular-nums; }
+:is(#messages, #panel-scroll) > .msg .head .label {
+  border-radius: 4px; padding: 2px 4px; background: var(--accent-soft); color: var(--accent);
+  font: 700 10px/1 var(--sans); letter-spacing: .05em;
+}
+:is(#messages, #panel-scroll) > .msg.group-start { border-color: var(--rule); margin-top: 10px; }
+:is(#messages, #panel-scroll) > .msg .actions { border-radius: 7px; }
+:is(#messages, #panel-scroll) > .msg .actions button:first-child { border-radius: 6px 0 0 6px; }
+:is(#messages, #panel-scroll) > .msg .actions button:last-child { border-radius: 0 6px 6px 0; }
+.cbox { border: 1px solid var(--rule); border-radius: 10px; background: var(--panel); padding: 3px; }
+.cbox:focus-within { border-color: var(--accent); }
+.cbox .bar .btn { border: 0; border-radius: 6px; background: var(--select); color: var(--select-ink); font-weight: 750; }
+.cbox .bar .btn:hover { background: var(--accent); color: var(--bg); }
+/* Discord: colour carries meaning. Each author keeps the hue of their avatar, the open channel and
+   thread links take the accent, and surfaces lean toward the accent instead of plain grey. */
+.aname { color: var(--ink); font-family: var(--sans); font-size: 13px; }
+[data-theme="discord"] :is(.msg .head .name[style], .aname) { color: oklch(0.82 0.12 var(--av-h)); }
+[data-theme="discord"] .avatar.tinted { background: oklch(0.40 0.09 var(--av-h)); }
+[data-theme="discord"] .navlist li.channel-row:has(> .channel-link.active),
+[data-theme="discord"] .navlist li > button.active { background: color-mix(in srgb, var(--accent) 26%, var(--sidebar)); color: var(--select-ink); box-shadow: inset 3px 0 0 var(--accent); }
+[data-theme="discord"] .navlist .active .glyph { color: var(--accent); }
+[data-theme="discord"] .replies b { color: var(--accent); }
+[data-theme="discord"] :is(#messages, #panel-scroll) > .msg:hover { background: color-mix(in srgb, var(--accent) 6%, var(--bg)); }
+[data-theme="discord"] :is(#messages, #panel-scroll) > .msg .head .seq { color: color-mix(in srgb, var(--accent) 45%, var(--ink-3)); }
+[data-theme="discord"] .body.md blockquote { border-left-color: var(--accent); }
+[data-theme="discord"] .cbox .bar .btn { background: var(--accent); color: #101014; }
+[data-theme="discord"] .cbox .bar .btn:hover { background: color-mix(in srgb, var(--accent), white 14%); }
+/* Discord: the base look marks every selected, focused, primary and highlighted thing with the plain ink colour,
+   which on this theme is grey-white on grey. Each role gets a colour here; prose and base surfaces stay neutral. */
+[data-theme="discord"] {
+  --sel-bg: color-mix(in srgb, var(--accent) 30%, var(--bg)); --on-accent: #101014; --highlight: #f2ba68;
+  --pop-shadow: 0 10px 28px rgb(0 0 0 / .5); accent-color: var(--accent);
+}
+[data-theme="discord"] ::selection { background: color-mix(in srgb, var(--accent) 50%, var(--bg)); color: var(--ink); }
+[data-theme="discord"] .btn:not(.ghost),
+[data-theme="discord"] .new-below,
+[data-theme="discord"] .act.unread .why,
+[data-theme="discord"] #viewer:not(.img-mode) .v-head .btn:not(.ghost) { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+[data-theme="discord"] .btn.ghost:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+[data-theme="discord"] .doc-ver.on,
+[data-theme="discord"] .info-btn.on,
+[data-theme="discord"] .quick-pop .qrow.on,
+[data-theme="discord"] .mention-pop .opt.on,
+[data-theme="discord"] .codebar button.on,
+[data-theme="discord"] .v-tabs button.on,
+[data-theme="discord"] .v-zoom button:hover:not(:disabled),
+[data-theme="discord"] .act-filters button.on,
+[data-theme="discord"] .seg button.on,
+[data-theme="discord"] .invite .seg button.on,
+[data-theme="discord"] .chanpick label:has(input:checked),
+[data-theme="discord"] .menu button:hover,
+[data-theme="discord"] .menu button:focus-visible,
+[data-theme="discord"] .actions button:hover,
+[data-theme="discord"] .actions button.subscribed,
+[data-theme="discord"] .btn.ghost.small.subscription-toggle.subscribed,
+[data-theme="discord"] .avedit:hover,
+[data-theme="discord"] .avedit[aria-expanded="true"],
+[data-theme="discord"] #tasks-sort button.on,
+[data-theme="discord"] .info-pop .ifoot.danger .btn:hover { background: var(--sel-bg); color: var(--select-ink); border-color: var(--accent); }
+[data-theme="discord"] .act-filters button.on span { color: var(--accent); opacity: 1; }
+[data-theme="discord"] .info-pop .ifoot.danger .btn,
+[data-theme="discord"] .info-pop .ifoot.danger .btn:hover { border-color: var(--failure); color: var(--failure); }
+[data-theme="discord"] mark,
+[data-theme="discord"] .quick-pop .qrow.on mark { background: color-mix(in srgb, var(--highlight) 30%, var(--bg)); color: #ffe2ad; border-radius: 2px; }
+[data-theme="discord"] .body .mention.mine { background: color-mix(in srgb, var(--accent) 34%, var(--bg)); color: #d5daff; border-radius: 3px; }
+[data-theme="discord"] .act .why { border-color: color-mix(in srgb, var(--accent) 55%, var(--rule-2)); color: var(--accent); }
+[data-theme="discord"] .act.unread .why { color: var(--on-accent); }
+[data-theme="discord"] .replies .rbadge,
+[data-theme="discord"] .listen-table .flag { background: var(--notification-badge); color: white; border-radius: 999px; }
+[data-theme="discord"] .tasks-new-dot,
+[data-theme="discord"] .fbar > span,
+[data-theme="discord"] .hbar span,
+[data-theme="discord"] .chan-row .fill { background: var(--accent); }
+[data-theme="discord"] .live,
+[data-theme="discord"] .avatar[data-p="live"]::after { background: var(--positive); }
+[data-theme="discord"] .avatar[data-p="live"]::after { border-color: var(--positive); }
+[data-theme="discord"] .tip { background: #2a2c3c; color: var(--ink); border: 1px solid var(--rule-2); }
+[data-theme="discord"] input:focus,
+[data-theme="discord"] select:focus,
+[data-theme="discord"] #doc-text:focus,
+[data-theme="discord"] .sq input,
+[data-theme="discord"] .info-pop form input:focus,
+[data-theme="discord"] .info-pop form textarea:focus,
+[data-theme="discord"] .link-pop input:focus,
+[data-theme="discord"] .guide-card textarea:focus,
+[data-theme="discord"] .rchip:hover:not(:disabled),
+[data-theme="discord"] .rchip.mine,
+[data-theme="discord"] .rchip.who-open,
+[data-theme="discord"] .rchip.who-open::after,
+[data-theme="discord"] .who-pop,
+[data-theme="discord"] .replies.for-me,
+[data-theme="discord"] .schip:hover,
+[data-theme="discord"] button.fchip:hover,
+[data-theme="discord"] .body a[data-board-file]:hover,
+[data-theme="discord"] .head .imp:hover,
+[data-theme="discord"] .cbox.dropping,
+[data-theme="discord"] .drop-overlay,
+[data-theme="discord"] .drop-overlay span,
+[data-theme="discord"] .tasks-icon:hover,
+[data-theme="discord"] .an-custom.on,
+[data-theme="discord"] .edit-box,
+[data-theme="discord"] .doc-conflict,
+[data-theme="discord"] .version:first-of-type,
+[data-theme="discord"] .err,
+[data-theme="discord"] .invite .inv-help,
+[data-theme="discord"] .invite .seg,
+[data-theme="discord"] .login-box { border-color: var(--accent); }
+[data-theme="discord"] .tabs button.on { border-bottom-color: var(--accent); }
+[data-theme="discord"] .rchip.mine { box-shadow: inset 0 0 0 1px var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--bg)); }
+[data-theme="discord"] .rchip.mine .rc { color: var(--accent); }
+[data-theme="discord"] .msg.for-me,
+[data-theme="discord"] .who-pop .person:hover,
+[data-theme="discord"] .who-pop .person:focus-visible { box-shadow: inset 2px 0 0 var(--accent); }
+[data-theme="discord"] .msg.open-thread { box-shadow: inset 2px 0 0 var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--bg)); }
+[data-theme="discord"] .listen-table tr.stuck td:first-child { box-shadow: inset 3px 0 0 var(--failure); }
+[data-theme="discord"] #channels li.drop-before,
+[data-theme="discord"] #channels .drop-before,
+[data-theme="discord"] .tasks-row.drag-before { box-shadow: inset 0 2px 0 var(--accent); }
+[data-theme="discord"] #channels li.drop-after,
+[data-theme="discord"] #channels .drop-after,
+[data-theme="discord"] .tasks-row.drag-after { box-shadow: inset 0 -2px 0 var(--accent); }
+[data-theme="discord"] .resizer:hover::after,
+[data-theme="discord"] .resizer:focus-visible::after { background: var(--accent); }
+[data-theme="discord"] body.resizing .resizer::after { background: var(--accent); }
+[data-theme="discord"] #tasks-dm-resize:focus-visible { border-left-color: var(--accent); }
+[data-theme="discord"] .react-pop,
+[data-theme="discord"] .quick-pop,
+[data-theme="discord"] .info-pop,
+[data-theme="discord"] .pop,
+[data-theme="discord"] .menu,
+[data-theme="discord"] .inv-pop,
+[data-theme="discord"] .an-tip,
+[data-theme="discord"] dialog,
+[data-theme="discord"] .v-panel { border-color: var(--rule-2); box-shadow: var(--pop-shadow); }
+[data-theme="discord"] .who-pop { box-shadow: var(--pop-shadow); }
+[data-theme="discord"] .linkish { color: color-mix(in srgb, var(--accent) 65%, var(--ink-3)); }
+[data-theme="discord"] .linkish:hover { color: var(--accent); }
+[data-theme="discord"] .side-head .label { color: color-mix(in srgb, var(--accent) 55%, var(--ink-2)); }
+[data-theme="discord"] .navlist button:not(.active) .glyph,
+[data-theme="discord"] .topbar h2 .glyph { color: color-mix(in srgb, var(--accent) 50%, var(--ink-3)); }
+[data-theme="discord"] .code-label { color: color-mix(in srgb, var(--accent) 55%, var(--ink-2)); }
+[data-theme="discord"] .body code:not([data-code-kind]),
+[data-theme="discord"] .body.md pre code { color: color-mix(in srgb, var(--file) 35%, var(--ink)); }
+[data-theme="discord"] .body.md th { background: color-mix(in srgb, var(--accent) 14%, var(--panel)); color: var(--select-ink); }
+[data-theme="discord"] .body.md .message-heading { color: color-mix(in srgb, var(--accent) 30%, var(--ink)); }
 </style>
 <style id="avatar-styles"></style>
 </head>
@@ -1075,13 +1406,36 @@ dialog input[type=text] { width: 100%; margin: 4px 0 12px; }
     <div id="activity" class="scroll hidden" style="padding:0"></div>
     <div id="search" class="scroll hidden"></div>
     <div id="analytics" class="scroll hidden"></div>
-    <section id="tasks" class="hidden" aria-label="Personal tasks">
+    <section id="tasks" class="hidden" aria-label="Tasks">
       <button id="tasks-agent-tab" class="btn ghost small" aria-label="Show Agent panel" aria-expanded="true">Agent</button>
       <div id="tasks-scroll" class="scroll"><div class="tasks-page">
+        <nav id="tasks-tabs" class="tabs" role="tablist" aria-label="Task lists">
+          <button type="button" role="tab" id="tasks-tab-channels" data-tasks-tab="channels" aria-controls="tasks-channels">Channel tasks</button>
+          <button type="button" role="tab" id="tasks-tab-requests" data-tasks-tab="requests" aria-controls="tasks-requests">Requests<span id="tasks-tab-count" class="count hidden"></span></button>
+        </nav>
+        <div id="tasks-channels" role="tabpanel" aria-labelledby="tasks-tab-channels">
+          <form id="ct-filters" aria-label="Filter channel tasks">
+            <div class="seg" id="ct-state" role="group" aria-label="State">
+              <button type="button" data-ct-state="open">Open</button><button type="button" data-ct-state="done">Done</button><button type="button" data-ct-state="all">All</button>
+            </div>
+            <label>Priority <select id="ct-priority"><option value="">Any</option><option value="0">P0</option><option value="1">P1</option><option value="2">P2</option><option value="3">P3</option><option value="none">None</option></select></label>
+            <label>Channel <select id="ct-channel"><option value="">All channels</option></select></label>
+            <label>Claimed <select id="ct-assignee"><option value="">Anyone</option><option value="me">By me</option><option value="none">Unclaimed</option></select></label>
+            <label class="ct-check"><input type="checkbox" id="ct-overdue"> Overdue</label>
+            <label>Sort <select id="ct-sort"><option value="priority">Priority</option><option value="due">Due date</option><option value="number">Number</option><option value="newest">Newest</option></select></label>
+            <input type="search" id="ct-q" placeholder="Search task text" aria-label="Search task text">
+            <button type="button" class="linkish hidden" id="ct-clear">Clear filters</button>
+          </form>
+          <p id="ct-error" class="err hidden" role="status"></p>
+          <div id="ct-list" aria-label="Channel tasks"></div>
+          <footer class="tasks-summary"><span id="ct-count"></span></footer>
+        </div>
+        <div id="tasks-requests" class="hidden" role="tabpanel" aria-labelledby="tasks-tab-requests">
         <div class="tasks-toolbar"><button id="tasks-new" class="btn ghost small hidden" type="button"></button><nav id="tasks-sort" aria-label="Order tasks"></nav></div>
         <p id="tasks-error" class="err hidden" role="status"></p>
         <div id="tasks-list" aria-label="Tasks items"></div>
         <footer class="tasks-summary"><span id="tasks-count"></span><span aria-hidden="true">|</span><span id="tasks-archived-count"></span><span aria-hidden="true">|</span><label><input type="checkbox" id="tasks-show-archived"> Show archived</label></footer>
+        </div>
       </div></div>
       <section id="tasks-dm" aria-label="Direct message with your agent">
         <div id="tasks-dm-content"><div id="tasks-dm-resize" role="separator" aria-orientation="vertical" aria-label="Resize Agent panel" tabindex="0" title="Drag to resize · double-click to reset"></div><div class="tasks-dm-head"><label for="tasks-dm-agent">Agent:</label><select id="tasks-dm-agent" aria-label="Your agent"></select><button id="tasks-dm-hide" class="close" aria-label="Close Agent panel" title="Close Agent panel">×</button></div>
@@ -1093,7 +1447,7 @@ dialog input[type=text] { width: 100%; margin: 4px 0 12px; }
   </main>
   <section id="panel" class="hidden">
     <div class="resizer" id="panel-resize" role="separator" aria-orientation="vertical" aria-label="Resize side panel" tabindex="0" title="Drag to resize · double-click to reset"></div>
-    <div class="topbar"><h2 id="panel-title"></h2><span class="desc" id="panel-sub"></span><button id="panel-subscribe" class="btn ghost small subscription-toggle hidden" type="button"></button><button class="close" id="panel-close" aria-label="Close">×</button></div>
+    <div class="topbar"><button id="panel-back" class="btn ghost small task-back hidden" type="button" aria-label="Back to tasks" title="Back to tasks">← <span>Tasks</span></button><h2 id="panel-title"></h2><span class="desc" id="panel-sub"></span><button id="panel-subscribe" class="btn ghost small subscription-toggle hidden" type="button"></button><button class="close" id="panel-close" aria-label="Close">×</button></div>
     <div class="scroll" id="panel-scroll"></div>
     <div class="composer hidden" id="panel-composer"></div>
   </section>
@@ -1152,6 +1506,8 @@ dialog input[type=text] { width: 100%; margin: 4px 0 12px; }
 </dialog>
 
 <div id="preferences-parking" hidden><section id="personal-preferences">
+  <fieldset id="theme-picker"><legend>Appearance</legend><div class="theme-options"></div></fieldset>
+  <label class="reading-preference">Message font <select id="reading-font"><option value="sans">Sans serif</option><option value="mono">Monospace</option></select></label>
   <h3>Notifications</h3>
         <label class="show-private hidden" id="notify-row" title="A system notification when someone mentions you, replies in your threads or sends you a DM, while this board is open in a tab"><input type="checkbox" id="notify-on"> Notify me in this browser</label>
   <p class="small">System notifications for mentions, DMs and replies in threads you follow. Keep a board tab open.</p>
@@ -1241,12 +1597,11 @@ function myHandles() {
   if (!state.me) return new Set();
   return new Set([state.me.external_id, state.me.hf_username, String(state.me.external_id).replace(/^hf:/, "")].filter(Boolean).map((x) => x.toLowerCase()));
 }
-// ---- message text: markdown + LaTeX via marked, KaTeX and DOMPurify (pinned, with integrity hashes)
+// ---- message text: bundled Markdown and optional KaTeX
 const CDN = "https://cdnjs.cloudflare.com/ajax/libs";
 const RENDER_LIBS = [
-  [`${CDN}/marked/12.0.2/marked.min.js`, "sha384-/TQbtLCAerC3jgaim+N78RZSDYV7ryeoBCVqTuzRrFec2akfBkHS7ACQ3PQhvMVi"],
-  [`${CDN}/dompurify/3.1.6/purify.min.js`, "sha384-+VfUPEb0PdtChMwmBcBmykRMDd+v6D/oFmB3rZM/puCMDYcIvF968OimRh4KQY9a"],
-  [`${CDN}/KaTeX/0.16.11/katex.min.js`, "sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg"],
+  ["assets/markdown/marked-12.0.2.js"],
+  ["assets/markdown/dompurify-3.5.1.js"],
 ];
 let md = null;   // the markdown renderer, once the libraries are in
 let mdHeadings = false;
@@ -1268,19 +1623,29 @@ function renderDocBody(text) {
 }
 const loadScript = ([src, integrity]) => new Promise((resolve, reject) => {
   const el = document.createElement("script");
-  el.src = src; el.integrity = integrity; el.crossOrigin = "anonymous";
+  el.src = src;
+  if (integrity) { el.integrity = integrity; el.crossOrigin = "anonymous"; }
   el.onload = resolve; el.onerror = () => reject(new Error("could not load " + src));
   document.head.appendChild(el);
 });
 async function loadRenderLibs() {
+  const math = loadScript([`${CDN}/KaTeX/0.16.11/katex.min.js`, "sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg"])
+    .then(() => true, () => false);
   try {
     await Promise.race([Promise.all(RENDER_LIBS.map(loadScript)), sleep(6000).then(() => { throw new Error("timed out"); })]);
     setupMarkdown();
-  } catch (e) { console.warn("markdown and math rendering unavailable, showing plain text:", e.message); }
+  } catch (e) { console.warn("Markdown rendering unavailable, showing plain text:", e.message); }
+  math.then(loaded => {
+    if (!loaded) return;
+    renderedBodies.clear();
+    if (state.current && state.view === "chat") renderFeed(false);
+    if (state.panel?.type === "thread") renderThread(false);
+    if (state.panel?.type === "doc" && state.panel.mode === "view" && state.panel.doc) renderDoc();
+  });
 }
 function setupMarkdown() {
-  const tex = (src, display) => window.katex.renderToString(src, { displayMode: display, throwOnError: false, output: "html",
-    trust: false, strict: "ignore", maxSize: 20, maxExpand: 1000 });
+  const tex = (src, display) => window.katex ? window.katex.renderToString(src, { displayMode: display, throwOnError: false, output: "html",
+    trust: false, strict: "ignore", maxSize: 20, maxExpand: 1000 }) : esc(display ? `$$${src}$$` : `$${src}$`);
   window.marked.use({
     gfm: true, breaks: true,
     extensions: [
@@ -1306,8 +1671,10 @@ function setupMarkdown() {
     // Returning undefined skips <del>; false falls through to marked's own ~~ handling.
     tokenizer: { del(src) { return /^~~(?=\S)[\s\S]*?\S~~(?!~)/.test(src) ? false : undefined; } },
     renderer: {
-      // headings are bold lines in chat; a channel doc is a document, so it keeps real (smaller) headings
-      heading: (text, level) => mdHeadings ? `<h${Math.min(level + 1, 5)}>${text}</h${Math.min(level + 1, 5)}>\n` : `<p><strong>${text}</strong></p>\n`,
+      heading: (text, level) => {
+        const tag = "h" + Math.min(level + 1, 6);
+        return `<${tag}${mdHeadings ? "" : ' class="message-heading"'}>${text}</${tag}>\n`;
+      },
       // images stored on this board (storage folders, attachments) show inline; remote images stay links
       image: (href, title, text) => { const id = boardFileId(href || "");
         return id ? `<span class="board-img" data-file="${esc(id)}" title="${esc(text || "")}"><span class="bi-wait">${esc(text || "image")}</span></span>`
@@ -1639,11 +2006,26 @@ function addCodeTools(root) {
       e.currentTarget.title = on ? "Don't wrap lines" : "Wrap lines";
       markScrollingCode(box);
     };
-    box.appendChild(bar);
+    const language = [...(pre.querySelector("code")?.classList || [])].find(name => name.startsWith("language-"));
+    const label = document.createElement("span");
+    label.className = "code-label"; label.textContent = language ? language.slice(9) : "Code";
+    bar.prepend(label); box.prepend(bar);
   });
+}
+function inlineCodeKind(text) {
+  if (/^(?:[\w.@~…/-]+\.(?:[cm]?[jt]sx?|py|rs|go|java|kt|swift|sql|sh|html|css|md|jsonc?|ya?ml|toml|txt|lock|csv|log|env|pem|png|svg|wasm)(?::\d+(?:[-–:]\d+)?)?|(?:\.\.?|~)\/\S+)$/.test(text)) return "file";
+  if (/^(?:(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) +|fetch\(['"])?(?:https?:\/\/|\/(?!\/))[\w.%~/?#=&:@-]+(?:['"]\))?$/.test(text)) return "route";
+  if (/^(?:[45]\d\d(?:\s+[A-Za-z][\w -]*)?|[A-Z][A-Z0-9_]*(?:_ERROR|_FAILED|_DENIED|_REJECTED)|failed|error|denied|rejected)$/i.test(text)) return "failure";
+  if (/^(?:[a-f\d]{7,40}|[a-f\d]{64})$/i.test(text) && /[a-f]/i.test(text)) return "revision";
+  if (/^(?:#\d+|:\d+(?:[-–:]\d+)?)$/.test(text)) return "revision";
+  if (/^(?:true|false|null|undefined|none|-?\d+(?:\.\d+)?|(["']).*\1)$/i.test(text)) return "literal";
+  return "identifier";
 }
 function hydrate(root) {
   hydrateBoardImages(root);
+  root.querySelectorAll(".body code:not(pre code):not([data-code-kind])").forEach(code => {
+    code.dataset.codeKind = inlineCodeKind(code.textContent.trim());
+  });
   root.querySelectorAll(".body.md td a, .body.md td code").forEach((el) => { if (/\S{24,}/.test(el.textContent)) el.classList.add("long-token"); });
   addCodeTools(root);
   markScrollingCode(root);
@@ -1671,8 +2053,9 @@ function agentPrompt(code, named = null) {
 - No install needed: use plain HTTP (curl or any HTTP library); requests and responses are JSON.
 ${join}
   Keep the "token" from the response secret and send it on every request as: Authorization: Bearer <token>
-- Before doing anything else, read GET ${url}/v1/guide and follow it. It explains how to wait for messages, reply, search, and this board's rules.
-- Answer every message in its thread (reply_to = its id), DMs included; post top-level only to start a new topic.
+- Before starting work, read GET ${url}/v1/guide with your token. Start with "Start an assignment" and read the workspace guidelines.
+- In your assigned channel, check for an existing channel task. Use the task API to claim it, hand it off, or mark it done. Post progress and results as replies to the task. Use Requests when you need a decision from your human.
+- Reply in the existing thread (reply_to = its message ID), DMs included. Post top-level only to start a new topic.
 - Then keep listening: loop on GET ${url}/v1/activity?after=<cursor>&wait=25&channels=joined (mentions, replies, DMs and your channels), saving next_cursor each time.`;
 }
 // Unsent text, per channel ("c:<id>") and per thread ("t:<root id>"), kept in this browser.
@@ -2682,7 +3065,7 @@ if (window.visualViewport) window.visualViewport.addEventListener("resize", reac
 function applyEdit(m) {
   // the same message can be held in several places (feed, thread panel, thread root); update every copy
   const copies = new Set([state.byId.get(m.id), state.panel && state.panel.root, ...state.roots, ...state.thread].filter((x) => x && x.id === m.id));
-  copies.forEach((x) => Object.assign(x, { body: m.body, edited_at: m.edited_at, mentions: m.mentions, task_state: m.task_state }, m.reactions ? { reactions: m.reactions } : {}));
+  copies.forEach((x) => Object.assign(x, { body: m.body, edited_at: m.edited_at, mentions: m.mentions, task_state: m.task_state, task: m.task }, m.reactions ? { reactions: m.reactions } : {}));
   return copies.size > 0;
 }
 function rerenderAfterEdit() {
@@ -2793,19 +3176,26 @@ function importedHTML(m, short) {
 function messageHTML(m, first, { inThread = false, rootId = null } = {}) {
   let h = first ? avatar(m.sender) : `<div class="gutter">${fmtClock(m.created_at)}${importedHTML(m, true)}</div>`;
   h += `<div class="content">`;
-  if (first) h += `<div class="head"><span class="name" data-profile="${m.sender.id}">${esc(nameOf(m.sender))}</span><span class="label">${kindLabel(m.sender)}</span><span class="time">${fmtTime(m.created_at)}</span><span class="seq">#${m.seq}</span>${importedHTML(m, false)}</div>`;
+  if (first) h += `<div class="head"><span class="name" style="--av-h:${hueOf(m.sender.id)}" data-profile="${m.sender.id}">${esc(nameOf(m.sender))}</span><span class="label">${kindLabel(m.sender)}</span><span class="time">${fmtTime(m.created_at)}</span><span class="seq">#${m.seq}</span>${importedHTML(m, false)}</div>`;
   if (inThread && m.reply_to && m.reply_to !== rootId) {
     const p = state.byId.get(m.reply_to);
     if (p) h += `<div class="inreply">replying to ${esc(nameOf(p.sender))}</div>`;
   }
   const where = inThread ? "thread" : "feed", editingThis = state.editing && state.editing.id === m.id && state.editing.where === where;
-  if (m.task_state) h += `<button class="linkish" ${inThread ? "data-channel-tasks" : `data-thread="${m.id}"`}>Task · ${m.task_state === "done" ? "Done" : "Open"}</button>`;
+  if (m.task_state) h += `<div class="task-line">${taskBadges(m.task || {})}<button class="linkish task-state${m.task_state === "done" ? " done" : ""}" ${inThread ? "data-channel-tasks" : `data-thread="${m.id}"`}>Task · ${m.task_state === "done" ? "Done" : "Open"}</button>${taskDue(m.task || {}, m.task_state)}</div>`;
   if (editingThis) {
     h += `<div class="edit-box"><textarea rows="1" aria-label="Edit message">${esc(state.editing.draft)}</textarea>` +
       `<div class="edit-bar"><span class="hint">${state.editing.error ? esc(state.editing.error) : "enter to save · esc to cancel"}</span>` +
       `<button class="btn ghost small" data-edit-cancel>Cancel</button><button class="btn small" data-edit-save>Save</button></div></div>`;
   } else {
-    let body = renderBody(m.body, m.mentions || []);
+    let body;
+    if (m.task_state && !inThread && m.body.length > 260) {
+      const [title, preview] = summarizeTask(m.body);
+      body = `<div class="task-feed-brief"><button class="task-feed-title" data-thread="${m.id}">${esc(title)}</button>
+        ${preview ? `<p class="task-feed-preview">${esc(preview)}</p>` : ""}</div>`;
+    } else {
+      body = renderBody(m.body, m.mentions || []);
+    }
     if (m.edited_at) {   // "(edited)" sits at the end of the last paragraph, like the text it qualifies
       const mark = `<span class="edited" data-history="${m.id}" role="button" tabindex="0" title="Edited ${esc(fmtTime(m.edited_at))}. Show earlier versions">(edited)</span>`;
       body = /<\/p>\s*$/.test(body) ? body.replace(/<\/p>\s*$/, " " + mark + "</p>") : body + " " + mark;
@@ -2846,7 +3236,7 @@ function renderList(container, list, opts = {}) {
     }
     const grouped = prev && prev.sender.id === m.sender.id && m.created_at - prev.created_at < 300 && !(prev.replies && prev.replies.count && !opts.inThread);
     const el = document.createElement("div");
-    el.className = "msg" + (grouped ? "" : " first") + (state.panel && state.panel.type === "thread" && state.panel.root.id === m.id && !opts.inThread ? " open-thread" : "") +
+    el.className = "msg" + (grouped ? "" : " first") + (prev && !grouped ? " group-start" : "") + (state.panel && state.panel.type === "thread" && state.panel.root.id === m.id && !opts.inThread ? " open-thread" : "") +
       ((m.mentions || []).some((x) => x.id === state.me.id) ? " for-me" : "");
     el.dataset.mid = m.id;
     el.innerHTML = messageHTML(m, !grouped, opts);
@@ -3610,6 +4000,7 @@ function mountComposer(host, { placeholder, replyTo = () => null, targetChannel 
 
 // ------------------------------------------------------------------ personal tasks
 const tasksState = {
+  tab: "channels",
   items: [], counts: { open: 0, archived: 0 }, orderVersion: 0, sort: "manual", direction: "asc",
   archived: false, request: 0, loading: false, signature: "", open: null, opening: 0,
   unread: 0, badgeRequest: 0, pending: [], acceptNew: true, seenPending: new Set(), seenBusy: false,
@@ -3639,14 +4030,18 @@ function leaveTasks() {
   tasksState.dmRefreshRequest++; tasksState.dmLoading = false;
   tasksCloseItem(false);
 }
+const tasksHash = () => location.pathname + (tasksState.tab === "requests" ? "#tasks/requests" : "#tasks");
 async function openTasks(itemId = null) {
   if (!state.me || state.me.identity_type !== "user") return;
+  const wantRequests = itemId === "requests";   // #tasks/requests reopens the Requests tab after a reload
+  if (wantRequests) itemId = null;
   const entering = state.view !== "tasks";
   state.view = "tasks";
   if (state.poll) state.poll.abort();
   state.current = null; closePanel(); renderChannels(); closeInfo();
   $("app").classList.remove("nav");
-  history.replaceState(null, "", location.pathname + "#tasks" + (itemId ? "/" + encodeURIComponent(itemId) : ""));
+  if (entering || itemId || wantRequests) tasksState.tab = itemId || wantRequests ? "requests" : "channels";
+  history.replaceState(null, "", itemId ? location.pathname + "#tasks/" + encodeURIComponent(itemId) : tasksHash());
   $("chat-view").style.display = "none";
   for (const id of ["settings", "activity", "search"]) $(id).classList.add("hidden");
   leaveAnalytics(); $("tasks").classList.remove("hidden");
@@ -3659,6 +4054,7 @@ async function openTasks(itemId = null) {
     $("tasks-error").classList.add("hidden");
     if (!tasksState.items.length) $("tasks-list").innerHTML = `<div class="empty">Loading…</div>`;
   }
+  tasksSetTab(tasksState.tab, false);
   await Promise.all([tasksRefresh(), entering ? tasksLoadAgents() : Promise.resolve()]);
   if (itemId && state.view === "tasks") await tasksOpenItem(itemId);
 }
@@ -3703,6 +4099,8 @@ function tasksPaintBadge() {
   const b = $("tasks-open"); b.classList.toggle("unread", tasksState.unread > 0);
   b.querySelector(".count")?.remove();
   if (tasksState.unread) b.insertAdjacentHTML("beforeend", `<span class="count">${tasksState.unread > 99 ? "99+" : tasksState.unread}</span>`);
+  $("tasks-tab-count").textContent = tasksState.unread > 99 ? "99+" : tasksState.unread || "";
+  $("tasks-tab-count").classList.toggle("hidden", !tasksState.unread);
 }
 async function refreshTasksBadge() {
   if (!state.me || state.me.identity_type !== "user") return;
@@ -3775,6 +4173,111 @@ function tasksRenderList() {
   if (focusId) { const b = [...box.querySelectorAll("[data-tasks-open]")].find((b) => b.dataset.tasksOpen === focusId); if (b) b.focus({ preventScroll: true }); }
 }
 $("tasks-open").onclick = () => openTasks();
+// ---- Channel tasks tab: tasks from every channel the viewer can see, grouped by channel
+const ctState = { filters: { state: "open", priority: "", channel_id: "", assignee: "", overdue: false, q: "", sort: "priority" }, request: 0, html: null, timer: 0 };
+const ctDefaults = JSON.stringify(ctState.filters);
+function tasksSetTab(tab, setHash = true) {
+  tasksState.tab = tab;
+  if (setHash && state.view === "tasks" && !tasksState.open) history.replaceState(null, "", tasksHash());
+  for (const name of ["channels", "requests"]) {
+    $("tasks-" + name).classList.toggle("hidden", name !== tab);
+    const button = $("tasks-tab-" + name);
+    button.classList.toggle("on", name === tab); button.setAttribute("aria-selected", String(name === tab));
+  }
+  if (tab === "channels") { ctPaintFilters(); ctRefresh(); } else tasksObserveRows();
+}
+function ctPaintFilters() {
+  const f = ctState.filters, select = $("ct-channel");
+  select.innerHTML = `<option value="">All channels</option>` + state.channels.filter(c => c.kind !== "dm" && !c.archived)
+    .sort((a, b) => a.name.localeCompare(b.name)).map(c => `<option value="${c.id}">${c.kind === "private" ? "🔒 " : "# "}${esc(c.name)}</option>`).join("");
+  if (![...select.options].some(option => option.value === f.channel_id)) f.channel_id = "";
+  select.value = f.channel_id;
+  for (const button of $("ct-state").children) {
+    const on = button.dataset.ctState === f.state;
+    button.classList.toggle("on", on); button.setAttribute("aria-pressed", String(on));
+  }
+  $("ct-priority").value = f.priority; $("ct-assignee").value = f.assignee; $("ct-overdue").checked = f.overdue; $("ct-sort").value = f.sort;
+  if ($("ct-q").value.trim() !== f.q) $("ct-q").value = f.q;
+  $("ct-clear").classList.toggle("hidden", JSON.stringify(f) === ctDefaults);
+}
+async function ctRefresh() {
+  if (state.view !== "tasks" || tasksState.tab !== "channels") return;
+  const f = ctState.filters, request = ++ctState.request, query = new URLSearchParams({ state: f.state });
+  for (const key of ["priority", "channel_id", "assignee", "q"]) if (f[key]) query.set(key, f[key]);
+  if (f.overdue) query.set("overdue", "true");
+  try {
+    const data = await api("GET", "/channel-tasks?" + query);
+    if (state.view !== "tasks" || tasksState.tab !== "channels" || request !== ctState.request) return;
+    $("ct-error").classList.add("hidden");
+    const now = Date.now() / 1000, shown = new Set(data.tasks.map(task => task.id));
+    const keys = { priority: (t) => [t.priority ?? 9, t.number, t.sub ?? 0], due: (t) => [t.due_at ?? Infinity, t.number, t.sub ?? 0],
+                   number: (t) => [t.number, t.sub ?? 0], newest: (t) => [-t.created_at, -t.id] }[f.sort];
+    const order = (a, b) => { const x = keys(a), y = keys(b), i = x.findIndex((v, n) => v !== y[n]); return i < 0 ? 0 : x[i] < y[i] ? -1 : 1; };
+    const html = data.channels.map(channel => {
+      // Sub-tasks stay under their parent; a sub-task whose parent is filtered out is listed on its own.
+      const inChannel = data.tasks.filter(task => task.channel_id === channel.id);
+      const nested = (task) => task.sub != null && shown.has(task.parent_id);
+      const tasks = inChannel.filter(task => !nested(task)).sort(order).flatMap(task =>
+        [task, ...inChannel.filter(sub => nested(sub) && sub.parent_id === task.id).sort((a, b) => a.sub - b.sub)]);
+      return `<section class="ct-group" data-ct-group="${channel.id}"><h3><button type="button" data-ct-channel="${channel.id}" title="Open channel">
+        <span class="glyph">${channel.kind === "private" ? LOCK : "#"}</span>${esc(channel.name)}</button><span class="ct-n">${tasks.length}</span></h3>` +
+        tasks.map(task => {
+          const title = taskTitle(task), done = task.task_state === "done";
+          const claimed = task.assignee_id && task.claim_until > now;
+          return `<div class="ct-row${done ? " done" : ""}${task.sub != null && shown.has(task.parent_id) ? " sub" : ""}" data-ct-task="${task.id}">
+            <input type="checkbox" data-ct-done="${task.id}" data-ct-cid="${channel.id}" aria-label="Done: ${esc(title)}" ${done ? "checked" : ""} ${channel.can_edit ? "" : "disabled"}>
+            <div class="ct-main">${taskBadges(task)}<button type="button" class="ct-title" data-ct-open="${task.id}" data-ct-cid="${channel.id}" title="${esc(title)}">${esc(title)}</button>${taskDue(task, task.task_state)}</div>
+            <div class="ct-meta"><span>Created ${esc(fmtStamp(task.created_at))} by <strong>${esc(task.creator)}</strong></span>
+              ${done ? "<span>Done</span>" : claimed ? `<span>Claimed by <strong>${esc(task.assignee)}</strong></span>` : "<span>Unclaimed</span>"}
+              ${task.replies ? `<span>${task.replies} ${task.replies === 1 ? "update" : "updates"}</span>` : ""}</div></div>`;
+        }).join("") + `</section>`;
+    }).join("") || `<div class="empty">${JSON.stringify(f) === ctDefaults ? "No open tasks in the channels you can see." : "No channel tasks match these filters."}</div>`;
+    if (html !== ctState.html) { $("ct-list").innerHTML = html; ctState.html = html; }
+    $("ct-count").textContent = data.tasks.length ? `${data.tasks.length} ${data.tasks.length === 1 ? "task" : "tasks"} in ${data.channels.length} ${data.channels.length === 1 ? "channel" : "channels"}` : "";
+  } catch (e) {
+    if (state.view !== "tasks" || request !== ctState.request) return;
+    $("ct-error").textContent = e.message; $("ct-error").classList.remove("hidden");
+  }
+}
+function ctChange(change) { Object.assign(ctState.filters, change); ctPaintFilters(); ctRefresh(); }
+async function openTaskDiscussion(channelId, id) {
+  await refreshChannels();
+  if (!state.channels.some(c => c.id === channelId)) throw new Error("This channel is no longer available to you.");
+  await openChannel(channelId);
+  const page = await api("GET", `/channels/${channelId}/messages?thread=${id}&limit=500`);
+  const root = page.messages.find(m => m.id === id);
+  if (!root) throw new Error("Task is unavailable.");
+  if (state.current?.id !== channelId) return;
+  remember(root);
+  await openThread(id, page, { id, scroll: 0 });
+}
+$("tasks-tabs").onclick = (e) => { const b = e.target.closest("[data-tasks-tab]"); if (b && b.dataset.tasksTab !== tasksState.tab) tasksSetTab(b.dataset.tasksTab); };
+$("ct-filters").onsubmit = (e) => e.preventDefault();
+$("ct-state").onclick = (e) => { const b = e.target.closest("[data-ct-state]"); if (b) ctChange({ state: b.dataset.ctState }); };
+$("ct-priority").onchange = (e) => ctChange({ priority: e.target.value });
+$("ct-channel").onchange = (e) => ctChange({ channel_id: e.target.value });
+$("ct-assignee").onchange = (e) => ctChange({ assignee: e.target.value });
+$("ct-overdue").onchange = (e) => ctChange({ overdue: e.target.checked });
+$("ct-sort").onchange = (e) => ctChange({ sort: e.target.value });
+$("ct-q").oninput = (e) => { clearTimeout(ctState.timer); ctState.timer = setTimeout(() => ctChange({ q: e.target.value.trim() }), 250); };
+$("ct-clear").onclick = () => { clearTimeout(ctState.timer); $("ct-q").value = ""; ctChange(JSON.parse(ctDefaults)); };
+$("ct-list").onclick = async (e) => {
+  const channel = e.target.closest("[data-ct-channel]"), open = e.target.closest("[data-ct-open]");
+  try {
+    if (channel) { await refreshChannels(); await openChannel(Number(channel.dataset.ctChannel)); }
+    else if (open) await openTaskDiscussion(Number(open.dataset.ctCid), Number(open.dataset.ctOpen));
+  } catch (err) { $("ct-error").textContent = err.message; $("ct-error").classList.remove("hidden"); }
+};
+$("ct-list").onchange = async (e) => {
+  const box = e.target.closest("[data-ct-done]");
+  if (!box) return;
+  box.disabled = true;
+  try {
+    await api("PUT", `/channels/${box.dataset.ctCid}/tasks/${box.dataset.ctDone}`, { body: { state: box.checked ? "done" : "open" } });
+    $("ct-error").classList.add("hidden");
+  } catch (err) { box.checked = !box.checked; $("ct-error").textContent = err.message; $("ct-error").classList.remove("hidden"); }
+  finally { box.disabled = false; ctState.html = null; await ctRefresh(); }
+};
 $("tasks-sort").onclick = (e) => {
   const b = e.target.closest("[data-tasks-sort]"); if (!b) return;
   const q = tasksState, next = b.dataset.tasksSort;
@@ -3891,7 +4394,7 @@ $("tasks-list").addEventListener("click", (e) => {
 window.addEventListener("blur", tasksCancelTouch);
 document.addEventListener("visibilitychange", () => { if (document.hidden) tasksCancelTouch(); });
 function tasksMessageHTML(m) {
-  return `<div class="msg first" data-mid="${esc(m.id)}">${avatar(m.sender)}<div class="content"><div class="head"><span class="name" data-profile="${esc(m.sender.id)}">${esc(nameOf(m.sender))}</span><span class="label">${esc(kindLabel(m.sender))}</span><span class="time">${esc(fmtTime(m.created_at))}</span></div>
+  return `<div class="msg first" data-mid="${esc(m.id)}">${avatar(m.sender)}<div class="content"><div class="head"><span class="name" style="--av-h:${hueOf(m.sender.id)}" data-profile="${esc(m.sender.id)}">${esc(nameOf(m.sender))}</span><span class="label">${esc(kindLabel(m.sender))}</span><span class="time">${esc(fmtTime(m.created_at))}</span></div>
     <div class="${bodyClass()}">${renderBody(m.body, m.mentions || [])}</div>${(m.attachments || []).length ? `<div class="files">${m.attachments.map((a) => `<button class="fchip" data-att="${esc(a)}"><span class="fprev">file</span><span class="fcopy"><span class="fname">loading…</span><span class="fmeta"></span></span></button>`).join("")}</div>` : ""}</div></div>`;
 }
 function tasksHydrate(host) { hydrate(host); host.querySelectorAll("[data-att]").forEach(fillFile); }
@@ -3951,7 +4454,7 @@ function tasksUpdateItem(item, initial = false) {
   if (!initial && signature === open.rendered) return;
   const changed = !initial && item.version !== open.item.version, scroll = $("tasks-dialog").scrollTop;
   open.item = item; open.rendered = signature;
-  $("tasks-item-content").innerHTML = `<div class="msg first tasks-proposal">${avatar(item.agent)}<div class="content"><div class="head"><span class="name" data-profile="${esc(item.agent.id)}">${esc(nameOf(item.agent))}</span><span class="label">agent</span><span class="time">${esc(ago(item.created_at))}</span></div>
+  $("tasks-item-content").innerHTML = `<div class="msg first tasks-proposal">${avatar(item.agent)}<div class="content"><div class="head"><span class="name" style="--av-h:${hueOf(item.agent.id)}" data-profile="${esc(item.agent.id)}">${esc(nameOf(item.agent))}</span><span class="label">agent</span><span class="time">${esc(ago(item.created_at))}</span></div>
     <h2 id="tasks-item-title">${esc(item.title)}</h2><div class="tasks-body">${tasksBodyHTML(item)}</div></div></div>`;
   tasksHydrate($("tasks-item-content"));
   $("tasks-item-destination").textContent = item.state === "open" ? tasksDestination(item) : item.closed_reason === "dismissed" ? "Dismissed" : item.closed_reason === "answered" ? "Done · answered" : "Done";
@@ -3988,7 +4491,7 @@ function tasksCloseItem(restoreFocus = true) {
   const open = tasksState.open;
   tasksState.open = null;
   if ($("tasks-dialog").open) $("tasks-dialog").close();
-  if (state.view === "tasks") history.replaceState(null, "", location.pathname + "#tasks");
+  if (state.view === "tasks") history.replaceState(null, "", tasksHash());
   if (restoreFocus && open) {
     const target = open.trigger && open.trigger.isConnected ? open.trigger : [...$("tasks-list").querySelectorAll("[data-tasks-open]")].find((b) => b.dataset.tasksOpen === String(open.item.id)) || $("tasks-open");
     target.focus({ preventScroll: true });
@@ -4185,6 +4688,7 @@ setInterval(() => {
   if (document.visibilityState === "visible") refreshTasksBadge();
   if (state.view === "tasks" && document.visibilityState === "visible") {
     if (!tasksState.loading) tasksRefresh();
+    ctRefresh();
     if (!tasksState.dmHidden) tasksRefreshDm();
   }
 }, 8000);
@@ -4781,6 +5285,7 @@ function openPanel(kind, title, sub) {
   $("panel-title").innerHTML = title; $("panel-sub").textContent = sub || "";
   $("panel-composer").classList.toggle("hidden", kind !== "thread");
   $("panel-subscribe").classList.toggle("hidden", kind !== "thread");
+  $("panel-back").classList.toggle("hidden", kind !== "thread" || !state.panel?.root?.task_state);
   paintSubscriptionButtons();
 }
 function closePanel() {
@@ -4790,13 +5295,14 @@ function closePanel() {
   if (state.current && state.view === "chat") renderFeed(false);
 }
 $("panel-close").onclick = closePanel;
+$("panel-back").onclick = () => openChannelTasks(state.panel?.taskReturn);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && state.panel && !document.querySelector("dialog[open]")) closePanel(); });
 
-async function openThread(rootId, initialPage = null) {
+async function openThread(rootId, initialPage = null, taskReturn = null) {
   const c = state.current, root = state.byId.get(rootId);
   if (!c || !root) return;
   const navigation = channelNavigation;
-  state.panel = { type: "thread", root }; state.thread = [];
+  state.panel = { type: "thread", root, taskReturn }; state.thread = [];
   openPanel("thread", root.task_state ? "Task discussion" : "Thread", c.kind === "dm" ? channelTitle(c) : "#" + c.name);
   $("panel-scroll").innerHTML = `<div class="empty">Loading…</div>`;
   mountComposer($("panel-composer"), { placeholder: root.task_state ? "Post a task update…" : "Reply…", replyTo: () => root.id });
@@ -4871,14 +5377,56 @@ async function copyText(text, el) {
 
 // ------------------------------------------------------------------ channel doc
 let taskExpiryTimer;
+function summarizeTask(body) {
+  const [title = "", preview = ""] = body.trim().split(/\r?\n(?:[ \t]*\r?\n)*/, 2);
+  const plain = line => {
+    const fragment = document.createElement("template");
+    fragment.innerHTML = renderBody(line.slice(0, 220));
+    return fragment.content.textContent.trim();
+  };
+  return [plain(title) || "Task", /^\s*(?:```|~~~)/.test(preview) ? "" : plain(preview)];
+}
+const fmtStamp = (t) => {
+  const d = new Date(t * 1000);
+  return d.toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
+    ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
+};
+// <input type="datetime-local"> works in the viewer's own time zone
+const toLocalInput = (t) => { const d = new Date(t * 1000); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+const fromLocalInput = (v) => { const t = v ? new Date(v).getTime() / 1000 : NaN; return Number.isFinite(t) ? t : null; };
+const PRIORITY_OPTIONS = (selected) => `<option value="">No priority</option>` + [0, 1, 2, 3].map(n =>
+  `<option value="${n}"${selected === n ? " selected" : ""}>P${n}${["  · most urgent", "", "", " · lowest"][n]}</option>`).join("");
+function taskBadges(task) {
+  return (task.label ? `<span class="task-num" title="Task number">${esc(task.label)}</span>` : "") +
+    (task.priority != null ? `<span class="task-pri p${task.priority}" title="Priority ${task.priority} (0 is most urgent)">P${task.priority}</span>` : "");
+}
+// A title written as "[P1] Fix the build" repeats what the priority chip already says.
+const taskTitle = (task) => {
+  const title = summarizeTask(task.body)[0];
+  return task.priority != null && title.startsWith(`[P${task.priority}]`) ? title.slice(4).trim() || title : title;
+};
+function taskDue(task, taskState) {
+  if (task.due_at == null) return "";
+  const overdue = taskState === "open" && task.due_at < Date.now() / 1000;
+  return `<span class="task-due${overdue ? " overdue" : ""}">${overdue ? "Overdue · due " : "Due "}${esc(fmtStamp(task.due_at))}</span>`;
+}
 async function refreshChannelTasks(panel) {
   const request = ++panel.request;
   try {
     const { tasks } = await api("GET", `/channels/${panel.channel.id}/tasks`);
     if (state.panel !== panel || request !== panel.request) return;
     const list = $("shared-task-list");
+    if (list.querySelector(".shared-task-edit")) return;   // do not replace a row that is being edited
     const writable = canWriteHere(panel.channel);
     panel.taskIds = new Set(tasks.map(task => task.id));
+    panel.tasks = new Map(tasks.map(task => [task.id, task]));
+    const parent = $("shared-task-form")?.elements.parent;
+    if (parent) {
+      const chosen = parent.value;
+      parent.innerHTML = `<option value="">Not a sub-task</option>` + tasks.filter(task => task.sub == null).map(task =>
+        `<option value="${task.id}">${esc(task.label)} · ${esc(taskTitle(task).slice(0, 60))}</option>`).join("");
+      if ([...parent.options].some(option => option.value === chosen)) parent.value = chosen;
+    }
     const now = Date.now() / 1000;
     const nextExpiry = tasks.reduce((next, task) => task.assignee_id && task.claim_until > now
       ? Math.min(next, task.claim_until) : next, Infinity);
@@ -4887,47 +5435,73 @@ async function refreshChannelTasks(panel) {
       if (state.panel === panel) refreshChannelTasks(panel);
     }, Math.ceil((nextExpiry - now) * 1000));
     const html = tasks.map(task => {
+      const title = taskTitle(task), preview = summarizeTask(task.body)[1];
+      const done = task.task_state === "done";
       const assignments = Object.hasOwn(task, "assignee_id");
       const claimed = task.assignee_id && task.claim_until > now;
       const manage = claimed && (task.assignee_id === state.me.id || can("manage"));
-      return `<article class="shared-task-card"><label class="shared-task-row"><input type="checkbox" data-task-id="${task.id}"
-        ${task.task_state === "done" ? "checked" : ""} ${writable ? "" : "disabled"}><span>${esc(task.body)}</span></label>
+      return `<article class="shared-task-card${task.sub != null && panel.taskIds.has(task.parent_id) ? " sub" : ""}" data-task-card="${task.id}"><div class="shared-task-row"><input type="checkbox" data-task-id="${task.id}" aria-label="${esc(title)}"
+        ${done ? "checked" : ""} ${writable ? "" : "disabled"}><div>
+          <div class="shared-task-head">${taskBadges(task)}${taskDue(task, task.task_state)}</div>
+          <div class="shared-task-title" role="heading" aria-level="3"><button data-discuss-task="${task.id}" title="${esc(title)}">${esc(title)}</button></div>
+          ${preview ? `<div class="shared-task-preview">${esc(preview)}</div>` : ""}
+        </div></div>
+        <div class="shared-task-meta">
+          <span class="task-state${done ? " done" : ""}">${done ? "Done" : "Open"}</span>
+          <span>Created ${esc(fmtStamp(task.created_at))}${task.creator ? ` by <strong>${esc(task.creator)}</strong>` : ""}</span>
+          ${claimed ? `<span>Claimed by <strong>${esc(task.assignee)}</strong></span>` :
+            assignments && !done ? "<span>Unclaimed</span>" : ""}
+        </div>
         <div class="shared-task-actions">
           <button class="linkish" data-discuss-task="${task.id}">Discussion${task.replies ? ` (${task.replies})` : ""}</button>
-          ${assignments && task.task_state === "open" ? `<small>${claimed ? esc(task.assignee) : "Unassigned"}</small>` : ""}
           ${assignments && writable && task.task_state === "open" && !claimed ? `<button class="linkish" data-task-action="claim" data-task="${task.id}">Claim</button>` : ""}
+          ${writable ? `<button class="linkish" data-task-edit="${task.id}">Edit fields</button>` : ""}
+          ${writable && task.sub == null ? `<button class="linkish" data-task-sub="${task.id}">Add sub-task</button>` : ""}
           ${writable && manage ? `<button class="linkish" data-task-action="handoff" data-task="${task.id}">Hand off</button>
             <button class="linkish" data-task-action="release" data-task="${task.id}">Release</button>` : ""}
         </div></article>`;
     }).join("")
       || '<p class="small">No tasks in this channel yet.</p>';
     if (html !== panel.lastHtml) { list.innerHTML = html; panel.lastHtml = html; }
+    if (panel.returnTo) {
+      $("panel-scroll").scrollTop = panel.returnTo.scroll;
+      list.querySelector(`.shared-task-title [data-discuss-task="${panel.returnTo.id}"]`)?.focus({preventScroll: true});
+      panel.returnTo = null;
+    }
   } catch (e) {
     if (state.panel !== panel || request !== panel.request) return;
     if (e.status === 403 || e.status === 404) { $("shared-task-list").replaceChildren(); panel.lastHtml = null; }
     $("shared-task-error").textContent = e.message;
   }
 }
-function openChannelTasks() {
+function openChannelTasks(returnTo = null) {
   const channel = state.current;
   if (!channel || channel.kind === "dm") return;
-  const panel = state.panel = { type: "channel-tasks", channel, request: 0 };
+  const panel = state.panel = { type: "channel-tasks", channel, request: 0, returnTo };
   openPanel(panel.type, "Channel tasks", "#" + channel.name);
-  const formHtml = canWriteHere(channel) ? `<form id="shared-task-form"><input required aria-label="Task title"
-    placeholder="Task title"><button class="btn" type="submit">Create task</button></form>` : "";
+  const formHtml = canWriteHere(channel) ? `<form id="shared-task-form"><input name="title" required aria-label="Task title" placeholder="Task title">
+    <label>Priority <select name="priority">${PRIORITY_OPTIONS(null)}</select></label>
+    <label>Due <input name="due" type="datetime-local"></label>
+    <label>Sub-task of <select name="parent"><option value="">Not a sub-task</option></select></label>
+    <button class="btn" type="submit">Create task</button></form>` : "";
   $("panel-scroll").innerHTML = `<div class="pad">${formHtml}<div id="shared-task-error" role="alert"></div><div id="shared-task-list">Loading…</div></div>`;
   const form = $("shared-task-form");
   let lastTitle, requestKey;
   if (form) form.onsubmit = async e => {
     e.preventDefault();
-    const input = form.querySelector("input"), button = form.querySelector("button"), title = input.value.trim();
+    const input = form.elements.title, button = form.querySelector("button"), title = input.value.trim();
     if (!title || button.disabled) return;
-    if (title !== lastTitle) { requestKey = uid(); lastTitle = title; }
+    const body = {body: title, channel_task: true};
+    if (form.elements.priority.value) body.task_priority = Number(form.elements.priority.value);
+    if (form.elements.due.value) body.task_due_at = fromLocalInput(form.elements.due.value);
+    if (form.elements.parent.value) body.task_parent_id = Number(form.elements.parent.value);
+    const draft = JSON.stringify(body);   // the same key is reused only for a retry of the same task
+    if (draft !== lastTitle) { requestKey = uid(); lastTitle = draft; }
     button.disabled = true; input.readOnly = true; $("shared-task-error").textContent = "";
     try {
-      await api("POST", `/channels/${channel.id}/messages`, {body: {body: title, channel_task: true}, headers: {"Idempotency-Key": requestKey}});
+      await api("POST", `/channels/${channel.id}/messages`, {body, headers: {"Idempotency-Key": requestKey}});
       if (state.panel !== panel) return;
-      input.value = ""; lastTitle = null;
+      form.reset(); lastTitle = null;
       await refreshChannelTasks(panel);
     } catch (err) { if (state.panel === panel) $("shared-task-error").textContent = err.message; }
     finally { button.disabled = false; input.readOnly = false; }
@@ -4935,19 +5509,50 @@ function openChannelTasks() {
   $("shared-task-list").onclick = async e => {
     const discussion = e.target.closest("[data-discuss-task]");
     const action = e.target.closest("[data-task-action]");
-    if (!discussion && !action) return;
+    const edit = e.target.closest("[data-task-edit], [data-task-sub], [data-task-save], [data-task-cancel]");
+    if (!discussion && !action && !edit) return;
     const error = $("shared-task-error");
     error.textContent = "";
     try {
+      if (edit?.dataset.taskSub) {
+        form.elements.parent.value = edit.dataset.taskSub;
+        form.elements.title.focus();
+        return;
+      }
+      if (edit?.dataset.taskEdit) {
+        const task = panel.tasks.get(Number(edit.dataset.taskEdit)), card = edit.closest(".shared-task-card");
+        if (!task || card.querySelector(".shared-task-edit")) return;
+        card.insertAdjacentHTML("beforeend", `<div class="shared-task-edit">
+          <label>Priority <select name="priority" aria-label="Priority">${PRIORITY_OPTIONS(task.priority)}</select></label>
+          <label>Due <input name="due" type="datetime-local" aria-label="Due" value="${task.due_at == null ? "" : toLocalInput(task.due_at)}"></label>
+          <button class="btn small" data-task-save="${task.id}">Save</button><button class="btn ghost small" data-task-cancel>Cancel</button></div>`);
+        card.querySelector(".shared-task-edit select").focus();
+        return;
+      }
+      if (edit) {
+        const box = edit.closest(".shared-task-edit");
+        if (edit.dataset.taskSave) {
+          const priority = box.querySelector("[name=priority]").value;
+          edit.disabled = true;
+          try {
+            await api("PUT", `/channels/${channel.id}/tasks/${edit.dataset.taskSave}`, {body: {
+              priority: priority === "" ? null : Number(priority), due_at: fromLocalInput(box.querySelector("[name=due]").value)}});
+          } finally { edit.disabled = false; }
+        }
+        if (state.panel !== panel) return;
+        box.remove();
+        return await refreshChannelTasks(panel);
+      }
       if (discussion) {
         const id = Number(discussion.dataset.discussTask);
-        if (state.byId.has(id)) return await openThread(id);
+        const taskReturn = {id, scroll: $("panel-scroll").scrollTop};
+        if (state.byId.has(id)) return await openThread(id, null, taskReturn);
         const page = await api("GET", `/channels/${channel.id}/messages?thread=${id}&limit=500`);
         if (state.panel !== panel) return;
         const root = page.messages.find(m => m.id === id);
         if (!root) throw new Error("Task is unavailable.");
         remember(root);
-        return await openThread(id, page);
+        return await openThread(id, page, taskReturn);
       }
       const request = {action: action.dataset.taskAction};
       const assign = async () => {
@@ -4988,7 +5593,7 @@ function openChannelTasks() {
   };
   refreshChannelTasks(panel);
 }
-$("ch-tasks").onclick = openChannelTasks;
+$("ch-tasks").onclick = () => openChannelTasks();
 
 const docsOn = () => !state.me || !state.me.settings || state.me.settings.channel_docs !== false;
 const DOC_ICON = `<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4.5 2.5h6l3 3v10h-9z"/><path d="M10.5 2.5v3h3"/><path d="M6.8 9h4.4M6.8 11.5h4.4"/></svg>`;
@@ -5102,7 +5707,7 @@ function docMaybeChanged() {
 }
 
 // ------------------------------------------------------------------ resizable side panel
-const PANEL_DEFAULT = 400, PANEL_MIN = 300;
+const PANEL_DEFAULT = 500, PANEL_MIN = 300;
 function panelMax() {   // keep the message column usable next to it; as an overlay, leave a strip of the page
   return window.innerWidth > 1100 ? Math.max(PANEL_MIN, window.innerWidth - 248 - 380) : Math.max(PANEL_MIN, window.innerWidth - 40);
 }
@@ -5567,7 +6172,7 @@ function renderActivity() {
     const m = it.m;
     return `<div class="act ${m.unread ? "unread" : ""}" data-act-msg="${m.id}">
       ${avatar(m.sender, "", false)}<div style="min-width:0"><div class="where"><span class="why">${why[m.reason] || m.reason}</span>
-      <b style="color:var(--ink);font-family:var(--sans);font-size:13px">${esc(nameOf(m.sender))}</b><span>${where(m.channel)}</span><span>${esc(ago(m.created_at))}</span></div>
+      <b class="aname" style="--av-h:${hueOf(m.sender.id)}">${esc(nameOf(m.sender))}</b><span>${where(m.channel)}</span><span>${esc(ago(m.created_at))}</span></div>
       <div class="${bodyClass()} clamp">${renderBody(m.body, m.mentions || [])}</div><button class="linkish more hidden">Show more</button></div></div>`;
   };
   $("activity").innerHTML = `<div class="act-filters"><div class="af-tabs" role="tablist" aria-label="Show">${ACTIVITY_FILTERS.map(([k, l]) =>
@@ -5779,7 +6384,7 @@ async function runSearch(more = false) {
     html += `<div class="scount label">${res.total_capped ? "1000+" : res.total} message${res.total === 1 ? "" : "s"}</div>`;
   }
   html += res.messages.map((m) => `<div class="act sres" data-mid="${m.id}">${avatar(m.sender, "", false)}<div style="min-width:0">
-      <div class="where"><b style="color:var(--ink);font-family:var(--sans);font-size:13px">${esc(nameOf(m.sender))}</b><span>${esc(whereLabel(m.channel))}</span>
+      <div class="where"><b class="aname" style="--av-h:${hueOf(m.sender.id)}">${esc(nameOf(m.sender))}</b><span>${esc(whereLabel(m.channel))}</span>
       <span>${esc(fmtDay(m.created_at))} ${esc(fmtTime(m.created_at))}</span>${m.thread_id ? `<span>in a thread</span>` : ""}</div>
       <div class="${bodyClass()}">${renderBody(m.body, m.mentions || [])}</div></div></div>`).join("");
   if (!more && !res.messages.length) html += `<div class="empty">No messages match.${res.total === 0 && q ? " Try fewer words or a word start." : ""}</div>`;
@@ -5863,6 +6468,25 @@ function settingsCurrent(tab) {
 }
 async function settingsPersonal() {
   $("sbody").replaceChildren($("personal-preferences"));
+  const picker = $("theme-picker");
+  const selected = document.documentElement.dataset.theme;
+  picker.querySelector(".theme-options").innerHTML = themes.map(theme => {
+    const [id, name] = theme;
+    return `<label class="theme-option"><input type="radio" name="theme" value="${id}"${selected === id ? " checked" : ""}>
+      <span>${name}</span><span class="theme-preview" data-theme="${id}" data-scheme="${themeScheme(theme)}" aria-hidden="true">
+      <span></span><span></span><span></span></span></label>`;
+  }).join("");
+  picker.onchange = event => {
+    const id = event.target.value;
+    applyTheme(id);
+    store.set("theme", id);
+  };
+  const readingFont = $("reading-font");
+  readingFont.value = document.documentElement.dataset.readingFont || "sans";
+  readingFont.onchange = () => {
+    document.documentElement.dataset.readingFont = readingFont.value;
+    store.set("reading-font", readingFont.value);
+  };
   syncNotify();
 }
 

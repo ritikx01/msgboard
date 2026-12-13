@@ -669,6 +669,10 @@ def create_app(board: Board, dashboard: bool = True) -> FastAPI:
     async def channel_tasks(channel_id: int, request: Request):
         return await db.read(store.channel_tasks, await authn(request), channel_id)
 
+    @app.get("/v1/channel-tasks")
+    async def all_channel_tasks(request: Request):
+        return await db.read(store.all_channel_tasks, await authn(request), dict(request.query_params), time.time())
+
     @app.put("/v1/channels/{channel_id}/tasks/{message_id}")
     async def set_channel_task_state(channel_id: int, message_id: int, request: Request):
         result = await db.write(store.set_channel_task_state, await authn(request), channel_id, message_id,
@@ -1362,9 +1366,23 @@ def create_app(board: Board, dashboard: bool = True) -> FastAPI:
     if dashboard:
         page = Path(__file__).with_name("dashboard.html")
 
+        @app.get("/assets/markdown/{asset}", include_in_schema=False)
+        async def markdown_asset(asset: str):
+            if asset not in ("marked-12.0.2.js", "dompurify-3.5.1.js"):
+                raise not_found("asset not found")
+            return FileResponse(page.parent / "vendor" / asset, media_type="application/javascript",
+                                headers={"Cache-Control": "public, max-age=31536000, immutable",
+                                         "X-Content-Type-Options": "nosniff"})
+
         @app.get("/", include_in_schema=False)
         async def dashboard_page():
             return FileResponse(page, media_type="text/html",
                                 headers={"Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff"})
+
+        @app.get("/assets/fonts/dm-sans-5.3.1.woff2", include_in_schema=False)
+        async def dashboard_font():
+            return FileResponse(page.parent / "vendor" / "dm-sans-5.3.1.woff2", media_type="font/woff2",
+                                headers={"Cache-Control": "public, max-age=31536000, immutable",
+                                         "X-Content-Type-Options": "nosniff"})
 
     return app

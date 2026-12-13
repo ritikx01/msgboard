@@ -1,3 +1,4 @@
+# Modified by ritikx01 from Hugging Face's msgboard.
 """msgboard.space.deploy(), `deploy-space` and Client.wait_ready().
 
 The Hub tests replay cassettes from tests/cassettes/, recorded once against private CPU Basic Spaces
@@ -155,7 +156,12 @@ def test_deploy_creates_a_private_board(hf_token, sent, delete_after):
     assert "huggingface_hub>=1.31" in files["requirements.txt"].decode().split()
     package = [p for p in files if p.startswith("msgboard/")]
     assert "msgboard/space/app.py" in package and "msgboard/dashboard.html" in package
-    assert all(p.endswith((".py", ".html")) and "__pycache__" not in p for p in package)
+    vendor = {f"msgboard/vendor/{name}" for name in (
+        "marked-12.0.2.js", "marked-LICENSE.txt", "dompurify-3.5.1.js", "dompurify-LICENSE.txt",
+        "dm-sans-5.3.1.woff2", "dm-sans-LICENSE.txt",
+    )}
+    assert vendor <= set(package)
+    assert all((p.endswith((".py", ".html")) or p in vendor) and "__pycache__" not in p for p in package)
 
 
 @pytest.mark.vcr

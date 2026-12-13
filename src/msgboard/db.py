@@ -664,10 +664,30 @@ ALTER TABLE messages ADD COLUMN task_assignee_id INTEGER REFERENCES principals(i
 ALTER TABLE messages ADD COLUMN task_claim_until REAL;
 """
 
+# v36: channel tasks get a number (T3, or T3.2 for a sub-task), an optional priority and an optional due time.
+# Numbers come from counters, so deleting a task never frees its number for reuse. Existing tasks are numbered in
+# creation order, and a title that starts with a [P0]..[P3] marker gives the task that priority.
+SCHEMA_V36 = """
+ALTER TABLE channels ADD COLUMN task_seq INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE messages ADD COLUMN task_number INTEGER;
+ALTER TABLE messages ADD COLUMN task_sub INTEGER;
+ALTER TABLE messages ADD COLUMN task_sub_seq INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE messages ADD COLUMN task_parent_id INTEGER REFERENCES messages(id) ON DELETE SET NULL;
+ALTER TABLE messages ADD COLUMN task_priority INTEGER CHECK (task_priority BETWEEN 0 AND 3);
+ALTER TABLE messages ADD COLUMN task_due_at REAL;
+UPDATE messages SET task_number = (SELECT COUNT(*) FROM messages o WHERE o.channel_id = messages.channel_id
+                                   AND o.task_state IS NOT NULL AND o.id <= messages.id)
+    WHERE task_state IS NOT NULL;
+UPDATE messages SET task_priority = CAST(substr(body, 3, 1) AS INTEGER)
+    WHERE task_state IS NOT NULL AND body GLOB '[[]P[0-3]]*';
+UPDATE channels SET task_seq = (SELECT COUNT(*) FROM messages m WHERE m.channel_id = channels.id AND m.task_state IS NOT NULL);
+CREATE UNIQUE INDEX messages_task_numbers ON messages(channel_id, task_number, COALESCE(task_sub, 0)) WHERE task_state IS NOT NULL;
+"""
+
 # Index i holds the SQL that moves the schema from version i to i + 1.
 MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9,
               SCHEMA_V10, SCHEMA_V11, SCHEMA_V12, SCHEMA_V13, SCHEMA_V14, SCHEMA_V15, SCHEMA_V16, SCHEMA_V17, SCHEMA_V18, SCHEMA_V19, SCHEMA_V20, SCHEMA_V21, SCHEMA_V22,
-              SCHEMA_V23, SCHEMA_V24, SCHEMA_V25, SCHEMA_V26, SCHEMA_V27, SCHEMA_V28, SCHEMA_V29, SCHEMA_V30, SCHEMA_V31, SCHEMA_V32, SCHEMA_V33, SCHEMA_V34, SCHEMA_V35]
+              SCHEMA_V23, SCHEMA_V24, SCHEMA_V25, SCHEMA_V26, SCHEMA_V27, SCHEMA_V28, SCHEMA_V29, SCHEMA_V30, SCHEMA_V31, SCHEMA_V32, SCHEMA_V33, SCHEMA_V34, SCHEMA_V35, SCHEMA_V36]
 SCHEMA_VERSION = len(MIGRATIONS)
 
 

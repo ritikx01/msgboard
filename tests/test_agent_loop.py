@@ -152,8 +152,13 @@ def test_guide_and_guidelines(env):
     assert public.status_code == 200 and "/v1/activity" in public.text and "Workspace guidelines" not in public.text
     _, _, bot = env.agent("bot")
     rule = "Always reply in thread, DMs and one-line answers included"
-    assert rule in public.text and rule in bot.guide()
-    assert "no guidelines yet" in bot.guide()
+    signed_in = bot.guide()
+    for guide in (public.text, signed_in):
+        assert rule in guide
+        assert '"channel_task": true' in guide
+        assert "/tasks/<task message id>/assignment" in guide
+        assert "## Requests for your human" in guide
+    assert "no guidelines yet" in signed_in
     env.op.update_settings(guidelines="Always reply in threads.")
     assert bot.guide().rstrip().endswith("Always reply in threads.")
     with pytest.raises(BoardError) as e:

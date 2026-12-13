@@ -4,6 +4,7 @@
 import concurrent.futures
 import hashlib
 import json
+import re
 import threading
 import time
 from argparse import Namespace
@@ -45,9 +46,12 @@ def test_shared_task_follows_channel_permissions(env):
         task_id = result.json()["id"]
         assert author.post(path + "/messages", json=payload, headers=headers).json()["id"] == task_id
         change = path + f"/tasks/{task_id}"
-        assert member.get(path + "/tasks").json()["tasks"] == [
-            {"id": task_id, "body": "Review the design", "task_state": "open",
-             "assignee_id": None, "assignee": None, "claim_until": None, "replies": 0}]
+        listed = member.get(path + "/tasks").json()["tasks"]
+        assert isinstance(listed[0].pop("created_at"), float)
+        assert listed == [
+            {"id": task_id, "channel_id": cid, "body": "Review the design", "task_state": "open",
+             "creator": "a", "assignee_id": None, "assignee": None, "claim_until": None, "replies": 0,
+             "number": 1, "sub": None, "label": "T1", "parent_id": None, "priority": None, "due_at": None}]
         assert viewer.get(path + "/tasks").status_code == 200
         assert viewer.put(change, json={"state": "done"}).status_code == 403
         assert outsider.get(path + "/tasks").status_code == 404
@@ -72,6 +76,114 @@ def test_shared_task_follows_channel_permissions(env):
         assert member.get(path + "/tasks").status_code == 404
 
 
+def test_channel_task_fields_numbers_and_cross_channel_list(env):
+    a_id, token_a, a = env.human("a")
+    b_id, token_b, b = env.human("b")
+    _, viewer_token, _ = env.human("observer", role="viewer")
+    plans = a.create_channel("plans")["id"]
+    secret = a.create_channel("secret", private=True)["id"]
+    a.add_member(plans, b_id["id"])
+    now = time.time()
+    with env.http(token_a) as author, env.http(token_b) as member, env.http(viewer_token) as viewer:
+        def create(channel, title, **fields):
+            response = author.post(f"/channels/{channel}/messages", json={"body": title, "channel_task": True, **fields},
+                                   headers={"Idempotency-Key": f"{channel}-{title.replace(' ', '_')}"})
+            assert response.status_code in (200, 201), response.text
+            return response.json()
+        first = create(plans, "First", task_priority=0, task_due_at=now - 60)
+        assert first["task"] == {"number": 1, "sub": None, "label": "T1", "parent_id": None,
+                                 "priority": 0, "due_at": pytest.approx(now - 60)}
+        assert create(plans, "First", task_priority=0, task_due_at=now - 60)["id"] == first["id"]   # a retry
+        child = create(plans, "Child", task_parent_id=first["id"])
+        second_child = create(plans, "Second child", task_parent_id=first["id"], task_priority=2)
+        second = create(plans, "Second", task_due_at=now + 3600)
+        hidden = create(secret, "Hidden", task_priority=1)
+        assert [t["task"]["label"] for t in (child, second_child, second, hidden)] == ["T1.1", "T1.2", "T2", "T1"]
+        assert child["task"]["parent_id"] == first["id"]
+        # A deleted task's number is not handed out again, and its sub-tasks keep their labels.
+        env.op.delete_message(plans, second["id"])
+        assert create(plans, "Third")["task"]["label"] == "T3"
+        env.op.delete_message(plans, first["id"])
+        labels = {t["label"]: t for t in member.get(f"/channels/{plans}/tasks").json()["tasks"]}
+        assert sorted(labels) == ["T1.1", "T1.2", "T3"] and labels["T1.1"]["parent_id"] is None
+        first = create(plans, "Fourth", task_priority=0, task_due_at=now - 60)
+
+        change = f"/channels/{plans}/tasks/{first['id']}"
+        before = member.get(f"/channels/{plans}/tasks").json()
+        for bad in ({}, {"state": "later"}, {"priority": 4}, {"priority": -1}, {"priority": "0"}, {"priority": True},
+                    {"due_at": "tomorrow"}, {"due_at": -5}, {"due_at": True}, {"due_at": float("1e12")}, {"title": "x"}):
+            assert member.put(change, json=bad).status_code == 400, bad
+            assert member.get(f"/channels/{plans}/tasks").json() == before
+        for index, bad in enumerate(({"task_priority": 1}, {"channel_task": True, "task_priority": 7},
+                    {"channel_task": True, "task_due_at": "soon"}, {"channel_task": True, "task_parent_id": "1"},
+                    {"channel_task": True, "task_parent_id": hidden["id"]},      # a task in another channel
+                    {"channel_task": True, "task_parent_id": child["id"]})):     # sub-tasks do not nest
+            response = author.post(f"/channels/{plans}/messages", json={"body": "Bad", **bad}, headers={"Idempotency-Key": f"bad-{index}"})
+            assert response.status_code == 400 and "Idempotency" not in response.text, bad
+            assert member.get(f"/channels/{plans}/tasks").json() == before
+        assert viewer.put(change, json={"priority": 3}).status_code == 403
+        assert member.put(change, json={"priority": 3, "due_at": now + 60}).json() == {
+            "id": first["id"], "task_state": "open", "priority": 3, "due_at": pytest.approx(now + 60)}
+        assert member.put(change, json={"priority": None, "due_at": None}).json()["priority"] is None
+        assert member.put(change, json={"priority": 0, "due_at": now - 60}).status_code == 200
+        assert member.post(change + "/assignment", json={"action": "claim"}).status_code == 200
+        assert member.put(change, json={"priority": 0}).status_code == 200     # a field edit keeps the claim
+        assert member.get(f"/channels/{plans}/tasks").json()["tasks"][0]["assignee_id"] == b_id["id"]
+        assert next(m for m in a.read(plans)["messages"] if m["id"] == first["id"])["task"]["priority"] == 0
+
+        def labels(client, **query):
+            response = client.get("/channel-tasks", params=query)
+            assert response.status_code == 200, response.text
+            names = {c["id"]: c["name"] for c in response.json()["channels"]}
+            return sorted(names[t["channel_id"]] + " " + t["label"] for t in response.json()["tasks"])
+        everything = ["plans T1.1", "plans T1.2", "plans T3", "plans T4", "secret T1"]
+        assert labels(author) == everything
+        # The list follows channel visibility: b and the viewer are not in the private channel.
+        assert labels(member) == labels(viewer) == everything[:4]
+        assert {c["name"]: c["can_edit"] for c in viewer.get("/channel-tasks").json()["channels"]} == {"plans": False}
+        assert author.get("/channel-tasks").json()["channels"] == [
+            {"id": plans, "name": "plans", "kind": "public", "can_edit": True},
+            {"id": secret, "name": "secret", "kind": "private", "can_edit": True}]
+        assert labels(author, priority="0") == ["plans T4"] and labels(author, priority="none") == ["plans T1.1", "plans T3"]
+        assert labels(author, overdue="true") == ["plans T4"]
+        assert labels(member, assignee="me") == ["plans T4"] and labels(author, assignee="me") == []
+        assert labels(author, assignee="none") == ["plans T1.1", "plans T1.2", "plans T3", "secret T1"]
+        assert labels(author, channel_id=str(secret)) == ["secret T1"] and labels(member, channel_id=str(secret)) == []
+        assert labels(author, q="SECOND") == ["plans T1.2"]
+        assert member.put(change, json={"state": "done"}).status_code == 200
+        assert labels(author, state="done") == ["plans T4"] and labels(author, overdue="true") == []
+        assert len(labels(author, state="all")) == 5 and len(labels(author)) == 4
+        for bad in ({"state": "x"}, {"priority": "9"}, {"assignee": "bob"}, {"overdue": "no"}, {"channel_id": "x"}, {"sort": "id"}):
+            assert author.get("/channel-tasks", params=bad).status_code == 400, bad
+        a.add_member(secret, b_id["id"])
+        assert labels(member, channel_id=str(secret)) == ["secret T1"]
+        a.remove_member(secret, b_id["id"])
+        assert labels(member, channel_id=str(secret)) == []
+
+
+def test_existing_channel_tasks_are_numbered_on_upgrade(tmp_path):
+    path = tmp_path / "board.db"
+    with closing(db.connect(path)) as conn:
+        for version in range(35):
+            for statement in db._split(db.MIGRATIONS[version]):
+                conn.execute(statement)
+        conn.execute("PRAGMA user_version=35")
+        conn.execute("INSERT INTO principals (id, issuer, external_id, identity_type, role, created_at) VALUES (1, 'local', 'a', 'user', 'member', 0)")
+        for channel in (1, 2):
+            conn.execute("INSERT INTO channels (id, name, created_by, created_at, kind) VALUES (?, ?, 1, 0, 'public')",
+                         (channel, f"c{channel}"))
+        # A leading [P0]..[P3] marker in the title becomes the priority; anything else leaves it unset.
+        rows = [(1, 1, "open", "[P1] One"), (2, 1, None, "[P0] not a task"), (3, 2, "done", "Plain"),
+                (4, 1, "done", "[P3]"), (5, 1, "open", "[P4] out of range"), (6, 2, "open", "P2 no brackets")]
+        for message, channel, state, body in rows:
+            conn.execute("""INSERT INTO messages (id, channel_id, seq, sender_id, body, request_id, payload_hash, created_at, task_state)
+                            VALUES (?, ?, ?, 1, ?, ?, 'h', 0, ?)""", (message, channel, message, body, str(message), state))
+        assert db.migrate(conn, path) == db.SCHEMA_VERSION
+        assert [tuple(r) for r in conn.execute("SELECT id, task_number, task_sub, task_priority FROM messages ORDER BY id")] == [
+            (1, 1, None, 1), (2, None, None, None), (3, 1, None, None), (4, 2, None, 3), (5, 3, None, None), (6, 2, None, None)]
+        assert [r[0] for r in conn.execute("SELECT task_seq FROM channels ORDER BY id")] == [3, 2]
+
+
 def test_members_share_channel_tasks_in_browser(env):
     import os
     pw = pytest.importorskip("playwright.sync_api")
@@ -79,6 +191,14 @@ def test_members_share_channel_tasks_in_browser(env):
     second_id, second_token, _ = env.human("second")
     channel = env.op.create_channel("design")["id"]
     env.op.add_member(channel, second_id["id"])
+    with env.http(first_token) as api:
+        response = api.post(f"/channels/{channel}/messages", headers={"Idempotency-Key": "rich-task"},
+                            json={"body": "# Release checklist\n\nOne-line summary\n\n**Full details**\n\n"
+                                          "`docs/release.md:22` `fetch('/plans/access')` `true` `fd984197` `404` `planBranch`"
+                                          "\n\n" + "Read this instruction in the task discussion. " * 4 +
+                                          "\n\n```python\nprint(42)\n```",
+                                  "channel_task": True})
+        assert response.status_code == 201
     with pw.sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"))
         def enter(token):
@@ -90,20 +210,98 @@ def test_members_share_channel_tasks_in_browser(env):
             return page
         first = enter(first_token)
         second = enter(second_token)
+        card = second.locator(".shared-task-card").filter(has_text="Release checklist")
+        pw.expect(card.get_by_role("heading")).to_have_text("Release checklist")
+        pw.expect(card).to_contain_text("One-line summary")
+        pw.expect(card.locator(".shared-task-meta")).to_contain_text("by first")
+        pw.expect(card.locator(".task-num")).to_have_text("T1")
+        pw.expect(second.locator("#messages .task-line .task-num")).to_have_text("T1")
+        pw.expect(card).not_to_contain_text("Full details")
+        pw.expect(second.locator("#messages .task-feed-title")).to_have_text("Release checklist")
+        pw.expect(second.locator("#messages")).not_to_contain_text("Full details")
+        card.get_by_role("button", name="Release checklist").click()
+        pw.expect(second.locator("#panel-scroll strong")).to_have_text("Full details")
+        inline = second.locator("#panel-scroll .body code[data-code-kind]")
+        assert inline.evaluate_all("nodes => nodes.map(node => node.dataset.codeKind)") == [
+            "file", "route", "literal", "revision", "failure", "identifier",
+        ]
+        assert len(set(inline.evaluate_all("nodes => nodes.map(node => getComputedStyle(node).color)"))) == 6
+        pw.expect(second.locator("#panel-scroll pre code.language-python")).to_contain_text("print(42)")
+        pw.expect(second.locator("#panel-scroll").get_by_role("button", name="Copy code")).to_be_visible()
+        second.get_by_role("button", name="Back to tasks").click()
+        pw.expect(card.get_by_role("button", name="Release checklist")).to_be_focused()
         first.get_by_role("textbox", name="Task title").fill("Check the release")
         first.get_by_role("button", name="Create task").click()
-        second.get_by_role("button", name="Discussion").click(timeout=12000)
+        task = second.locator(".shared-task-card").filter(has_text="Check the release")
+        task.get_by_role("button", name="Discussion").click(timeout=12000)
         pw.expect(second.get_by_text("Task discussion", exact=True)).to_be_visible()
-        first.get_by_role("button", name="Claim", exact=True).click()
+        first.locator(".shared-task-card").filter(has_text="Check the release").get_by_role("button", name="Claim", exact=True).click()
         first.get_by_role("button", name="Hand off").click()
         first.get_by_role("combobox", name="Hand off to").select_option(str(second_id["id"]))
         pw.expect(second.locator("#panel-scroll")).to_contain_text("Handed off this task to second.", timeout=12000)
-        second.locator("#panel-close").click()
-        second.get_by_role("button", name="Channel tasks").click()
+        second.get_by_role("button", name="Back to tasks").click()
+        pw.expect(task).to_contain_text("Claimed by second")
         second.get_by_role("checkbox", name="Check the release").check(timeout=12000)
         pw.expect(first.get_by_role("checkbox", name="Check the release")).to_be_checked(timeout=12000)
         second.locator("#panel-close").click()
         pw.expect(second.locator("#messages")).to_contain_text("Task · Done")
+        # Priority, due time and sub-task numbers are set in the form and shown on the card.
+        first.get_by_role("textbox", name="Task title").fill("Ship it")
+        first.locator("#shared-task-form [name=priority]").select_option("0")
+        first.locator("#shared-task-form [name=due]").fill("2020-01-02T10:30")
+        first.get_by_role("button", name="Create task").click()
+        shipped = first.locator(".shared-task-card").filter(has_text="Ship it")
+        pw.expect(shipped.locator(".task-num")).to_have_text("T3")
+        pw.expect(shipped.locator(".task-pri.p0")).to_have_text("P0")
+        pw.expect(shipped.locator(".task-due.overdue")).to_contain_text("2020")
+        shipped.get_by_role("button", name="Add sub-task").click()
+        first.get_by_role("textbox", name="Task title").fill("Write notes")
+        first.get_by_role("button", name="Create task").click()
+        notes = first.locator(".shared-task-card.sub").filter(has_text="Write notes")
+        pw.expect(notes.locator(".task-num")).to_have_text("T3.1")
+        notes.get_by_role("button", name="Edit fields").click()
+        notes.get_by_role("combobox", name="Priority").select_option("2")
+        notes.get_by_role("button", name="Save").click()
+        pw.expect(notes.locator(".task-pri.p2")).to_have_text("P2")
+        colours = {first.locator(f".shared-task-card .task-pri.p{n}").evaluate("e => getComputedStyle(e).color") for n in (0, 2)}
+        assert len(colours) == 2
+        # The Tasks page lists channel tasks from the channels this person can see, with filters.
+        hidden = env.op.create_channel("hidden", private=True)["id"]
+        with env.http(env.operator_token) as api:
+            assert api.post(f"/channels/{hidden}/messages", headers={"Idempotency-Key": "hidden-task"},
+                            json={"body": "Hidden work", "channel_task": True, "task_priority": 0}).status_code == 201
+        second.locator("#tasks-open").click()
+        rows = second.locator("#ct-list .ct-row")
+        pw.expect(rows).to_have_count(3)
+        pw.expect(second.locator("#ct-list .ct-group h3")).to_have_text([re.compile(r"design\s*3")])
+        pw.expect(second.locator("#ct-list")).not_to_contain_text("Hidden work")
+        assert rows.evaluate_all("rows => rows.map(r => r.querySelector('.task-num').textContent)") == ["T3", "T3.1", "T1"]
+        pw.expect(second.locator("#ct-list .ct-row.sub")).to_contain_text("Write notes")
+        second.locator("#ct-sort").select_option("number")
+        pw.expect(rows.first).to_contain_text("Release checklist")
+        assert rows.evaluate_all("rows => rows.map(r => r.querySelector('.task-num').textContent)") == ["T1", "T3", "T3.1"]
+        second.locator("#ct-priority").select_option("0")
+        pw.expect(rows).to_have_text([re.compile("Ship it")])
+        second.get_by_role("button", name="Clear filters").click()
+        pw.expect(rows).to_have_count(3)
+        second.locator("#ct-overdue").check()
+        pw.expect(rows).to_have_text([re.compile("Ship it.*Overdue", re.S)])
+        second.locator("#ct-overdue").uncheck()
+        second.locator("#ct-state").get_by_role("button", name="Done").click()
+        pw.expect(rows).to_have_text([re.compile("Check the release")])
+        second.locator("#ct-state").get_by_role("button", name="All", exact=True).click()
+        pw.expect(rows).to_have_count(4)
+        second.locator("#ct-q").fill("notes")
+        pw.expect(rows).to_have_text([re.compile("Write notes")])
+        second.get_by_role("checkbox", name="Done: Write notes").check()
+        pw.expect(second.locator("#ct-list .ct-row.done")).to_contain_text("Write notes")
+        pw.expect(first.get_by_role("checkbox", name="Write notes")).to_be_checked(timeout=12000)
+        second.reload()
+        pw.expect(second.locator("#tasks-tab-channels")).to_have_attribute("aria-selected", "true")
+        second.locator("#ct-state").get_by_role("button", name="All", exact=True).click()
+        second.get_by_role("button", name="Ship it").click()
+        pw.expect(second.get_by_text("Task discussion", exact=True)).to_be_visible()
+        pw.expect(second.locator("#ch-title")).to_contain_text("design")
         browser.close()
 
 

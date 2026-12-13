@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 import secrets
 import sqlite3
@@ -1258,7 +1259,8 @@ def _message_json(row) -> dict:
             "role": row["s_role"],
         },
         "body": row["body"],
-        **({"task_state": row["task_state"]} if "task_state" in row.keys() and row["task_state"] else {}),
+        **({"task_state": row["task_state"], "task": _task_fields(row)}
+           if "task_state" in row.keys() and row["task_state"] else {}),
         "reply_to": row["reply_to"],
         "thread_id": row["thread_id"],
         "attachments": json.loads(row["attachments"]) if row["attachments"] else [],
@@ -1270,10 +1272,34 @@ def _message_json(row) -> dict:
     }
 
 
+TASK_FIELDS = ("task_priority", "task_due_at", "task_parent_id")
+
+
+def _task_fields(row) -> dict:
+    """The structured part of a channel task: T3 or T3.2, priority 0 (most urgent) to 3, due time."""
+    number, sub = row["task_number"], row["task_sub"]
+    return {"number": number, "sub": sub,
+            "label": None if number is None else f"T{number}" + (f".{sub}" if sub else ""),
+            "parent_id": row["task_parent_id"], "priority": row["task_priority"], "due_at": row["task_due_at"]}
+
+
+def _task_priority(value: Any) -> int | None:
+    if value is not None and (type(value) is not int or not 0 <= value <= 3):
+        raise bad_request("priority must be 0 (most urgent) to 3, or null")
+    return value
+
+
+def _task_due_at(value: Any) -> float | None:
+    if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))
+                              or not math.isfinite(value) or not 0 < value < 32503680000):
+        raise bad_request("due_at must be a Unix time in seconds, or null")
+    return None if value is None else float(value)
+
+
 def normalize_payload(channel_id: int, payload: Any) -> tuple[dict, str]:
     if not isinstance(payload, dict):
         raise bad_request("request body must be a JSON object")
-    unknown = set(payload) - {"body", "reply_to", "attachments", "channel_task"}
+    unknown = set(payload) - {"body", "reply_to", "attachments", "channel_task", *TASK_FIELDS}
     if unknown:
         raise bad_request(f"unknown fields: {sorted(unknown)}")
     body = payload.get("body")
@@ -1298,6 +1324,18 @@ def normalize_payload(channel_id: int, payload: Any) -> tuple[dict, str]:
         if payload["channel_task"] is not True or reply_to is not None or not body.strip():
             raise bad_request("a channel task requires channel_task=true, a title, and no reply_to")
         normalized["channel_task"] = True
+    if any(payload.get(field) is not None for field in TASK_FIELDS):
+        if not normalized.get("channel_task"):
+            raise bad_request("task_priority, task_due_at and task_parent_id need channel_task=true")
+        # Only fields that were given are added, so a plain task keeps the fingerprint it had before.
+        if payload.get("task_priority") is not None:
+            normalized["task_priority"] = _task_priority(payload["task_priority"])
+        if payload.get("task_due_at") is not None:
+            normalized["task_due_at"] = _task_due_at(payload["task_due_at"])
+        if payload.get("task_parent_id") is not None:
+            if type(payload["task_parent_id"]) is not int:
+                raise bad_request("task_parent_id must be a task's message id")
+            normalized["task_parent_id"] = payload["task_parent_id"]
     # The fingerprint sorts attachments (order does not make a different message) and keeps
     # "metadata": None so it matches messages stored before that field was removed.
     fingerprint = dict(normalized, attachments=sorted(normalized["attachments"]), metadata=None)
@@ -1322,6 +1360,15 @@ def post_message(conn, p: Principal, channel_id: int, request_id: str, normalize
         return out, False
     if channel["archived"]:
         raise conflict("channel_archived", "channel is archived")
+    task_parent = None
+    if normalized.get("task_parent_id") is not None:
+        task_parent = conn.execute(
+            "SELECT id, task_number, task_sub, task_sub_seq FROM messages WHERE id=? AND channel_id=? AND task_state IS NOT NULL",
+            (normalized["task_parent_id"], channel_id)).fetchone()
+        if task_parent is None:
+            raise bad_request("task_parent_id must be a task in the same channel")
+        if task_parent["task_sub"] is not None:
+            raise bad_request("a sub-task cannot have sub-tasks of its own")
     thread_id = None
     if normalized["reply_to"] is not None:
         parent = conn.execute("SELECT channel_id, thread_id FROM messages WHERE id = ?",
@@ -1359,7 +1406,16 @@ def post_message(conn, p: Principal, channel_id: int, request_id: str, normalize
         if joined.rowcount:
             audit(conn, p.id, "channel.add_member", f"channel:{channel_id}", {"principal_id": p.id}, now)
     if normalized.get("channel_task"):
-        conn.execute("UPDATE messages SET task_state='open' WHERE id=?", (cur.lastrowid,))
+        if task_parent is not None:
+            number, sub = task_parent["task_number"], task_parent["task_sub_seq"] + 1
+            conn.execute("UPDATE messages SET task_sub_seq=? WHERE id=?", (sub, task_parent["id"]))
+        else:
+            number, sub = channel["task_seq"] + 1, None
+            conn.execute("UPDATE channels SET task_seq=? WHERE id=?", (number, channel_id))
+        conn.execute("""UPDATE messages SET task_state='open', task_number=?, task_sub=?, task_parent_id=?,
+                        task_priority=?, task_due_at=? WHERE id=?""",
+                     (number, sub, task_parent["id"] if task_parent is not None else None,
+                      normalized.get("task_priority"), normalized.get("task_due_at"), cur.lastrowid))
     _record_mentions(conn, channel, cur.lastrowid, normalized["body"], p.id)
     row = conn.execute(MESSAGE_SELECT + " WHERE m.id = ?", (cur.lastrowid,)).fetchone()
     out = _message_json(row)
@@ -1368,32 +1424,118 @@ def post_message(conn, p: Principal, channel_id: int, request_id: str, normalize
     return out, True
 
 
+TASK_SELECT = """
+    SELECT m.id, m.channel_id, m.body, m.task_state, m.created_at, m.task_number, m.task_sub, m.task_parent_id,
+           m.task_priority, m.task_due_at, m.task_assignee_id AS assignee_id, m.task_claim_until AS claim_until,
+           COALESCE(a.display_name,a.external_id) AS assignee,
+           COALESCE(s.display_name,s.external_id) AS creator,
+           (SELECT COUNT(*) FROM messages r WHERE r.thread_id=m.id) AS replies
+    FROM messages m JOIN principals s ON s.id=m.sender_id
+    LEFT JOIN principals a ON a.id=m.task_assignee_id
+"""
+# Tasks in number order, each followed by its sub-tasks.
+TASK_ORDER = " ORDER BY m.channel_id, m.task_number DESC, COALESCE(m.task_sub, 0), m.id"
+
+
+def _task_json(row) -> dict:
+    task = {key: row[key] for key in ("id", "channel_id", "body", "task_state", "created_at", "assignee_id",
+                                      "claim_until", "assignee", "creator", "replies")}
+    task.update(_task_fields(row))
+    return task
+
+
 def channel_tasks(conn, p: Principal, channel_id: int) -> dict:
     channel_for(conn, p, channel_id)
-    rows = conn.execute("""
-        SELECT m.id, m.body, m.task_state, m.task_assignee_id AS assignee_id, m.task_claim_until AS claim_until,
-               COALESCE(a.display_name,a.external_id) AS assignee,
-               (SELECT COUNT(*) FROM messages r WHERE r.thread_id=m.id) AS replies
-        FROM messages m LEFT JOIN principals a ON a.id=m.task_assignee_id
-        WHERE m.channel_id=? AND m.task_state IS NOT NULL ORDER BY m.id DESC
-    """, (channel_id,))
-    return {"tasks": [dict(row) for row in rows]}
+    rows = conn.execute(TASK_SELECT + " WHERE m.channel_id=? AND m.task_state IS NOT NULL" + TASK_ORDER, (channel_id,))
+    return {"tasks": [_task_json(row) for row in rows]}
+
+
+def all_channel_tasks(conn, p: Principal, query: dict, now: float) -> dict:
+    """Channel tasks from every unarchived channel this principal can see, with optional filters.
+
+    A task is listed exactly when its channel is visible to the caller; `can_edit` on each channel
+    says whether the caller may change tasks there.
+    """
+    unknown = set(query) - {"state", "channel_id", "priority", "assignee", "overdue", "q"}
+    if unknown:
+        raise bad_request(f"unknown filters: {sorted(unknown)}")
+    clauses, args = ["m.task_state IS NOT NULL", "c.archived = 0", "c.kind != 'dm'"], []
+    ids = visible_channel_ids(conn, p)
+    if ids is not None:
+        if not ids:
+            return {"tasks": [], "channels": []}
+        clauses.append(f"m.channel_id IN ({','.join('?' * len(ids))})")
+        args += ids
+    state = query.get("state", "open")
+    if state not in ("open", "done", "all"):
+        raise bad_request("state must be open, done or all")
+    if state != "all":
+        clauses.append("m.task_state = ?")
+        args.append(state)
+    if "channel_id" in query:
+        if not query["channel_id"].isdecimal():
+            raise bad_request("channel_id must be a channel id")
+        clauses.append("m.channel_id = ?")
+        args.append(int(query["channel_id"]))
+    if "priority" in query:
+        if query["priority"] == "none":
+            clauses.append("m.task_priority IS NULL")
+        elif query["priority"] in ("0", "1", "2", "3"):
+            clauses.append("m.task_priority = ?")
+            args.append(int(query["priority"]))
+        else:
+            raise bad_request("priority must be 0, 1, 2, 3 or none")
+    if "assignee" in query:
+        claimed = "(m.task_assignee_id IS NOT NULL AND m.task_claim_until > ?)"
+        if query["assignee"] == "me":
+            clauses.append(claimed + " AND m.task_assignee_id = ?")
+            args += [now, p.id]
+        elif query["assignee"] == "none":
+            clauses.append("NOT " + claimed)
+            args.append(now)
+        else:
+            raise bad_request("assignee must be me or none")
+    if "overdue" in query:
+        if query["overdue"] != "true":
+            raise bad_request("overdue must be true")
+        clauses.append("m.task_state = 'open' AND m.task_due_at IS NOT NULL AND m.task_due_at < ?")
+        args.append(now)
+    if query.get("q"):
+        clauses.append("instr(lower(m.body), lower(?)) > 0")
+        args.append(query["q"][:200])
+    rows = conn.execute(TASK_SELECT + " JOIN channels c ON c.id=m.channel_id WHERE " + " AND ".join(clauses) + TASK_ORDER,
+                        args).fetchall()
+    tasks = [_task_json(row) for row in rows]
+    channels = []
+    for channel_id in dict.fromkeys(task["channel_id"] for task in tasks):
+        ch = conn.execute("SELECT * FROM channels WHERE id=?", (channel_id,)).fetchone()
+        channels.append({"id": ch["id"], "name": ch["name"], "kind": ch["kind"], "can_edit": can_post(conn, p, ch)})
+    channels.sort(key=lambda ch: ch["name"])
+    return {"tasks": tasks, "channels": channels}
 
 
 def set_channel_task_state(conn, p: Principal, channel_id: int, message_id: int, payload: Any) -> dict:
+    """Change a task's state, priority or due time. Only the fields given are changed."""
     channel = channel_for(conn, p, channel_id, "messages:write")
-    if not isinstance(payload, dict) or set(payload) != {"state"} or payload["state"] not in ("open", "done"):
+    if not isinstance(payload, dict) or not payload or set(payload) - {"state", "priority", "due_at"}:
+        raise bad_request("provide state, priority or due_at")
+    if "state" in payload and payload["state"] not in ("open", "done"):
         raise bad_request("state must be open or done")
-    row = conn.execute("SELECT task_state FROM messages WHERE channel_id=? AND id=? AND task_state IS NOT NULL",
+    row = conn.execute("SELECT * FROM messages WHERE channel_id=? AND id=? AND task_state IS NOT NULL",
                        (channel_id, message_id)).fetchone()
     if row is None:
         raise not_found("no such task in this channel")
-    if row["task_state"] != payload["state"]:
+    state = payload.get("state", row["task_state"])
+    priority = _task_priority(payload["priority"]) if "priority" in payload else row["task_priority"]
+    due_at = _task_due_at(payload["due_at"]) if "due_at" in payload else row["task_due_at"]
+    if (state, priority, due_at) != (row["task_state"], row["task_priority"], row["task_due_at"]):
         revision = channel["edit_rev"] + 1
         conn.execute("UPDATE channels SET edit_rev=? WHERE id=?", (revision, channel_id))
-        conn.execute("UPDATE messages SET task_state=?, edit_rev=?, task_assignee_id=NULL, task_claim_until=NULL WHERE id=?",
-                     (payload["state"], revision, message_id))
-    return {"id": message_id, "task_state": payload["state"]}
+        conn.execute("UPDATE messages SET task_state=?, task_priority=?, task_due_at=?, edit_rev=? WHERE id=?",
+                     (state, priority, due_at, revision, message_id))
+        if state != row["task_state"]:
+            conn.execute("UPDATE messages SET task_assignee_id=NULL, task_claim_until=NULL WHERE id=?", (message_id,))
+    return {"id": message_id, "task_state": state, "priority": priority, "due_at": due_at}
 
 
 def assign_channel_task(conn, p: Principal, channel_id: int, message_id: int, payload: Any, now: float) -> dict:

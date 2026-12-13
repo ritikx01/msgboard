@@ -74,7 +74,7 @@ def test_tasks_sidebar_history_drafts_attention_and_personal_settings(env, tmp_p
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(env.url + "/#tasks-ui")
         pw.expect(page.locator('#tasks-open .count')).to_have_text('2')
-        page.locator('#tasks-open').click()
+        page.locator('#tasks-open').click(); page.locator('#tasks-tab-requests').click()
         pw.expect(page.locator('#tasks-list .tasks-row')).to_have_count(2)
         pw.expect(page.locator('#tasks-open .count')).to_have_count(0, timeout=12000)
         assert read_failures == []
@@ -188,7 +188,7 @@ def test_tasks_sidebar_history_drafts_attention_and_personal_settings(env, tmp_p
         pw.expect(page.locator('#tasks-dm-history')).not_to_be_visible()  # Tasks only
         page.screenshot(path=str(tmp_path/'personal-settings.png'))
         # Native keyboard resizing and focusable history work without grabbing a mouse.
-        page.locator('#tasks-open').click()
+        page.locator('#tasks-open').click(); page.locator('#tasks-tab-requests').click()
         handle = page.locator('#tasks-dm-resize')
         width = page.locator('#tasks-dm').bounding_box()['width']
         handle.press('ArrowLeft')
@@ -214,7 +214,7 @@ def test_tasks_sidebar_history_drafts_attention_and_personal_settings(env, tmp_p
         tasks_url = '**/v1/tasks?*'
         page.route(tasks_url, lambda route: held_tasks.append(route))
         with page.expect_request(tasks_url):
-            page.locator('#tasks-open').click()
+            page.locator('#tasks-open').click(); page.locator('#tasks-tab-requests').click()
         page.locator('#new-channel').click()
         page.get_by_role('menuitem', name='New channel…', exact=True).click()
         pw.expect(page.locator('#channel-dialog')).to_be_visible()
@@ -232,6 +232,7 @@ def test_tasks_sidebar_history_drafts_attention_and_personal_settings(env, tmp_p
         phone = mobile.new_page()
         phone.on('pageerror', lambda e: errors.append(str(e)))
         phone.goto(env.url+'/#tasks')
+        phone.locator('#tasks-tab-requests').tap()
         pw.expect(phone.locator('#tasks-list .tasks-row')).to_have_count(5)
         pw.expect(phone.locator('#tasks-dm')).not_to_be_visible()
         phone.locator('#tasks-agent-tab').tap()
