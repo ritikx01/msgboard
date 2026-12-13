@@ -150,6 +150,7 @@ def test_deploy_creates_a_private_board(hf_token, sent, delete_after):
         "MSGBOARD_REPLICA": f"hf://buckets/{space}-bucket", "MSGBOARD_SNAPSHOT_INTERVAL": "15"}
     assert _bodies(sent, f"/api/buckets/{space}-bucket") == [{"visibility": "private"}]   # whatever `private` says
     files = _committed(sent)
+    assert files["msgboard/channel_work.py"] == (ROOT / "src/msgboard/channel_work.py").read_bytes()
     assert _title(files["README.md"]) == title and "msgboard" in SpaceCard(files["README.md"].decode()).data.tags
     assert files["LICENSE"] == (ROOT / "LICENSE").read_bytes()
     assert b'CMD ["python", "-m", "msgboard.space.app"]' in files["Dockerfile"]
