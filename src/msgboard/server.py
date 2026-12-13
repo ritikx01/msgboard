@@ -676,6 +676,14 @@ def create_app(board: Board, dashboard: bool = True) -> FastAPI:
         board.notifier.notify(channel_id)
         return result
 
+    @app.post("/v1/channels/{channel_id}/tasks/{message_id}/assignment")
+    async def assign_channel_task(channel_id: int, message_id: int, request: Request):
+        result = await db.write(store.assign_channel_task, await authn(request), channel_id, message_id,
+                                await _json_body(request), time.time())
+        board.notifier.notify(channel_id)
+        board.notifier.notify(ANY_CHANNEL)
+        return result
+
     @app.get("/v1/channels/{channel_id}/doc")
     async def get_doc(channel_id: int, request: Request):
         p = await authn(request)
@@ -1026,10 +1034,7 @@ def create_app(board: Board, dashboard: bool = True) -> FastAPI:
             return await db.read(store.read_messages, p, channel_id, after, limit, before, top_level, thread)
 
         async def page(p):
-            result = await db.read(store.read_messages, p, channel_id, after, limit)
-            if edits_after is not None:   # also hand back messages edited since this edit cursor
-                result.update(await db.read(store.read_edits, p, channel_id, edits_after, limit))
-            return result
+            return await db.read(store.read_messages, p, channel_id, after, limit, None, False, None, edits_after)
 
         if wait <= 0:
             return await page(p)

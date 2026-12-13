@@ -248,6 +248,29 @@ def test_incoming_dm_updates_activity_sidebar_and_open_conversation(env):
         browser.close()
 
 
+def test_channel_unread_divider(env):
+    import json
+    import os
+    import pytest
+    pw = pytest.importorskip("playwright.sync_api")
+    _, token, reader = env.human("reader")
+    _, _, writer = env.human("writer")
+    channel = writer.create_channel("updates")["id"]
+    old = writer.post(channel, "Already read")
+    reader.mark_read(channel, old["seq"])
+    fresh = writer.post(channel, "First unread message")
+    with pw.sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"))
+        page = browser.new_page()
+        page.add_init_script("localStorage.setItem('msgboard:token'," + json.dumps(token) + ")")
+        page.route("https://cdnjs.cloudflare.com/**", lambda route: route.abort())
+        page.goto(env.url + "/#updates")
+        divider = page.get_by_role("separator", name="New messages")
+        pw.expect(divider).to_be_visible()
+        pw.expect(page.locator(f'.unread-divider + [data-mid="{fresh["id"]}"]')).to_contain_text("First unread message")
+        browser.close()
+
+
 def test_activity_unread_tab(env, tmp_path):
     """Unread in Activity: every mention, reply and DM not read yet, however old; remembered; cleared only by
     reads the server confirmed; the tabs never slide under Mark all as read; fits a phone."""

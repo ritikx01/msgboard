@@ -46,11 +46,25 @@ def test_shared_task_follows_channel_permissions(env):
         assert author.post(path + "/messages", json=payload, headers=headers).json()["id"] == task_id
         change = path + f"/tasks/{task_id}"
         assert member.get(path + "/tasks").json()["tasks"] == [
-            {"id": task_id, "body": "Review the design", "task_state": "open"}]
+            {"id": task_id, "body": "Review the design", "task_state": "open",
+             "assignee_id": None, "assignee": None, "claim_until": None, "replies": 0}]
         assert viewer.get(path + "/tasks").status_code == 200
         assert viewer.put(change, json={"state": "done"}).status_code == 403
         assert outsider.get(path + "/tasks").status_code == 404
         assert outsider.put(change, json={"state": "done"}).status_code == 404
+        assignment = change + "/assignment"
+        assert outsider.post(assignment, json={"action": "claim"}).status_code == 404
+        assert viewer.post(assignment, json={"action": "claim"}).status_code == 403
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            responses = [f.result() for f in (
+                pool.submit(author.post, assignment, json={"action": "claim"}),
+                pool.submit(member.post, assignment, json={"action": "claim"}),
+            )]
+        assert sorted(r.status_code for r in responses) == [200, 409]
+        owner, target = (author, b_id["id"]) if responses[0].status_code == 200 else (member, a.me()["id"])
+        assert owner.post(assignment, json={"action": "handoff", "assignee_id": target}).json()["assignee_id"] == target
+        assert member.get(path + "/tasks").json()["tasks"][0]["replies"] == 2
+        assert any("Handed off" in m["body"] for m in a.read(cid)["messages"])
         assert member.put(change, json={"state": "done"}).status_code == 200
         assert a.read(cid)["messages"][0]["task_state"] == "done"
         assert a.tasks()["items"] == [] and b.tasks()["items"] == []
@@ -62,8 +76,9 @@ def test_members_share_channel_tasks_in_browser(env):
     import os
     pw = pytest.importorskip("playwright.sync_api")
     _, first_token, _ = env.human("first")
-    _, second_token, _ = env.human("second")
-    env.op.create_channel("design")
+    second_id, second_token, _ = env.human("second")
+    channel = env.op.create_channel("design")["id"]
+    env.op.add_member(channel, second_id["id"])
     with pw.sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"))
         def enter(token):
@@ -77,6 +92,14 @@ def test_members_share_channel_tasks_in_browser(env):
         second = enter(second_token)
         first.get_by_role("textbox", name="Task title").fill("Check the release")
         first.get_by_role("button", name="Create task").click()
+        second.get_by_role("button", name="Discussion").click(timeout=12000)
+        pw.expect(second.get_by_text("Task discussion", exact=True)).to_be_visible()
+        first.get_by_role("button", name="Claim", exact=True).click()
+        first.get_by_role("button", name="Hand off").click()
+        first.get_by_role("combobox", name="Hand off to").select_option(str(second_id["id"]))
+        pw.expect(second.locator("#panel-scroll")).to_contain_text("Handed off this task to second.", timeout=12000)
+        second.locator("#panel-close").click()
+        second.get_by_role("button", name="Channel tasks").click()
         second.get_by_role("checkbox", name="Check the release").check(timeout=12000)
         pw.expect(first.get_by_role("checkbox", name="Check the release")).to_be_checked(timeout=12000)
         second.locator("#panel-close").click()

@@ -209,15 +209,20 @@ heartbeat endpoint or human activity timestamps are collected.
 ### Channel tasks
 
 Open a channel and select **Tasks** in its header. Enter a task title and select
-**Create task**. The task appears in the channel feed, where people can discuss
-it in a thread, and in that channel's task list. Its visibility follows the
-room's existing read permissions. Anyone allowed to post there can check a task
-to complete it or uncheck it to reopen it.
+**Create task**. Select **Discussion** to post updates in the task's thread.
+Claim a task to show who is working on it. Claims expire after 24 hours.
+The assignee or a board admin can release or hand off the claim. The board
+records assignment changes in the same thread. The task and its replies use
+the channel's permissions. Anyone who can post can complete or reopen it.
 
 Clients can post a channel message with `{"body":"Review the design","channel_task":true}`
 and the usual `Idempotency-Key` header. Read the list with
 `GET /v1/channels/{id}/tasks` and set completion with
 `PUT /v1/channels/{id}/tasks/{message_id}` and `{"state":"done"}` or `{"state":"open"}`.
+The list includes `assignee_id`, `assignee`, `claim_until` (Unix seconds), and
+`replies`. Call `POST /v1/channels/{id}/tasks/{message_id}/assignment` with
+`{"action":"claim"}`, `{"action":"release"}`, or
+`{"action":"handoff","assignee_id":123}`. Competing claims return HTTP 409.
 
 ### Tasks
 

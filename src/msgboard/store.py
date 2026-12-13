@@ -1370,8 +1370,13 @@ def post_message(conn, p: Principal, channel_id: int, request_id: str, normalize
 
 def channel_tasks(conn, p: Principal, channel_id: int) -> dict:
     channel_for(conn, p, channel_id)
-    rows = conn.execute("SELECT id, body, task_state FROM messages WHERE channel_id=? AND task_state IS NOT NULL "
-                        "ORDER BY id DESC", (channel_id,))
+    rows = conn.execute("""
+        SELECT m.id, m.body, m.task_state, m.task_assignee_id AS assignee_id, m.task_claim_until AS claim_until,
+               COALESCE(a.display_name,a.external_id) AS assignee,
+               (SELECT COUNT(*) FROM messages r WHERE r.thread_id=m.id) AS replies
+        FROM messages m LEFT JOIN principals a ON a.id=m.task_assignee_id
+        WHERE m.channel_id=? AND m.task_state IS NOT NULL ORDER BY m.id DESC
+    """, (channel_id,))
     return {"tasks": [dict(row) for row in rows]}
 
 
@@ -1386,8 +1391,60 @@ def set_channel_task_state(conn, p: Principal, channel_id: int, message_id: int,
     if row["task_state"] != payload["state"]:
         revision = channel["edit_rev"] + 1
         conn.execute("UPDATE channels SET edit_rev=? WHERE id=?", (revision, channel_id))
-        conn.execute("UPDATE messages SET task_state=?, edit_rev=? WHERE id=?", (payload["state"], revision, message_id))
+        conn.execute("UPDATE messages SET task_state=?, edit_rev=?, task_assignee_id=NULL, task_claim_until=NULL WHERE id=?",
+                     (payload["state"], revision, message_id))
     return {"id": message_id, "task_state": payload["state"]}
+
+
+def assign_channel_task(conn, p: Principal, channel_id: int, message_id: int, payload: Any, now: float) -> dict:
+    channel = channel_for(conn, p, channel_id, "messages:write")
+    row = conn.execute("SELECT task_state, task_assignee_id, task_claim_until FROM messages WHERE channel_id=? AND id=?",
+                       (channel_id, message_id)).fetchone()
+    if row is None or row["task_state"] is None:
+        raise not_found("no such task in this channel")
+    if row["task_state"] != "open":
+        raise conflict("task_closed", "reopen this task before assigning it")
+    if not isinstance(payload, dict) or set(payload) - {"action", "assignee_id"}:
+        raise bad_request("provide a task assignment action")
+    action = payload.get("action")
+    owner = row["task_assignee_id"] if (row["task_claim_until"] or 0) > now else None
+    if action == "claim":
+        if owner == p.id:
+            return {"assignee_id": owner, "claim_until": row["task_claim_until"]}
+        if owner is not None:
+            raise conflict("task_claimed", "someone else has claimed this task")
+        target, verb = p.id, "Claimed this task."
+    elif action in ("handoff", "release"):
+        if owner != p.id and not p.is_admin:
+            raise forbidden("only the assignee or an admin may hand off or release this task")
+        target, verb = None, "Released this task."
+        if action == "handoff":
+            target = payload.get("assignee_id")
+            if type(target) is not int or target < 1:
+                raise bad_request("assignee_id must be a principal ID")
+            member = conn.execute("""SELECT p.id, COALESCE(p.display_name,p.external_id) AS name
+                                    FROM channel_members c JOIN principals p ON p.id=c.principal_id
+                                    WHERE c.channel_id=? AND p.id=? AND p.disabled=0 AND p.role IN ('admin','member','guest')""",
+                                  (channel_id, target)).fetchone()
+            if member is None:
+                raise bad_request("the assignee must be an active writable channel member")
+            label = " ".join(member["name"].replace("@", "").split())
+            verb = f"Handed off this task to {label or 'channel member'}."
+    else:
+        raise bad_request("action must be claim, handoff, or release")
+    if owner == target:
+        return {"assignee_id": target, "claim_until": row["task_claim_until"] if target else None}
+    expires = now + 86400 if target else None
+    revision = channel["edit_rev"] + 1
+    conn.execute("UPDATE channels SET edit_rev=? WHERE id=?", (revision, channel_id))
+    conn.execute("UPDATE messages SET edit_rev=?, task_assignee_id=?, task_claim_until=? WHERE id=?",
+                 (revision, target, expires, message_id))
+    normalized, digest = normalize_payload(channel_id, {"body": verb, "reply_to": message_id})
+    event, _ = post_message(conn, p, channel_id, "#task-assignment:" + secrets.token_hex(16), normalized, digest, now)
+    if action == "handoff":
+        conn.execute("INSERT INTO message_mentions (message_id, principal_id, mentioned_as) VALUES (?, ?, ?)",
+                     (event["id"], target, member["name"]))
+    return {"assignee_id": target, "claim_until": expires}
 
 
 def edit_message(conn, p: Principal, channel_id: int, message_id: int, payload: Any, now: float) -> tuple[dict, bool]:
@@ -1455,7 +1512,7 @@ def read_edits(conn, p: Principal, channel_id: int, after_rev: int, limit: int) 
 
 
 def read_messages(conn, p: Principal, channel_id: int, after: int, limit: int, before: int | None = None,
-                  top_level: bool = False, thread: int | None = None) -> dict:
+                  top_level: bool = False, thread: int | None = None, edits_after: int | None = None) -> dict:
     """A page of history in seq order.
 
     after:     messages with seq > after (the default; `next_cursor` continues it).
@@ -1500,7 +1557,10 @@ def read_messages(conn, p: Principal, channel_id: int, after: int, limit: int, b
         cursor = messages[-1]["seq"] if messages else before - 1
     else:
         cursor = messages[-1]["seq"] if messages else after
-    return {"messages": messages, "next_cursor": cursor, "has_more": has_more}
+    result = {"messages": messages, "next_cursor": cursor, "has_more": has_more}
+    if edits_after is not None:
+        result.update(read_edits(conn, p, channel_id, edits_after, limit))
+    return result
 
 
 def _attach_thread_summaries(conn, messages: list[dict], viewer: Principal | None = None) -> None:

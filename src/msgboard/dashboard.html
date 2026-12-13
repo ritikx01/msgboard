@@ -124,6 +124,12 @@ aside { background: var(--panel); border-right: 1px solid var(--rule); display: 
 #ch-tasks:has(+ #ch-info.hidden) { display: none; }
 .shared-task-row { display: flex; gap: 8px; align-items: baseline; margin: 12px 0; overflow-wrap: anywhere; }
 .shared-task-row input { flex: none; }
+.shared-task-card { border-bottom: 1px solid var(--rule); padding: 8px 0 12px; }
+.shared-task-card .shared-task-row { margin: 0 0 6px; }
+.shared-task-actions { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.unread-divider { display: flex; align-items: center; gap: 9px; margin: 12px 16px 4px; font-size: 12px; font-weight: 650; color: #c23c32; }
+.unread-divider::before, .unread-divider::after { content: ""; flex: 1; border-top: 1px solid currentColor; }
+@media (prefers-color-scheme: dark) { .unread-divider { color: #ff8c80; } }
 #shared-task-form { display: flex; gap: 6px; margin-bottom: 16px; }
 #shared-task-form input { flex: 1; min-width: 0; }
 .topbar .meta + #ch-doc, .topbar #ch-doc:first-of-type { margin-left: auto; }
@@ -1832,8 +1838,7 @@ async function refreshDashboard() {
   if (!state.me || document.hidden || refreshingDashboard) return;
   refreshingDashboard = true;
   try {
-    await Promise.all([refreshChannels(), state.view === "activity" && loadActivity({ background: true }),
-      state.panel?.type === "channel-tasks" && refreshChannelTasks(state.panel)]);
+    await Promise.all([refreshChannels(), state.view === "activity" && loadActivity({ background: true })]);
   } finally {
     refreshingDashboard = false;
   }
@@ -2267,7 +2272,7 @@ function navButton(c) {
   }
   return li;
 }
-$("new-below").onclick = () => { const sc = $("scroll"); sc.scrollTop = sc.scrollHeight; newBelow(0); };
+$("new-below").onclick = () => { const sc = $("scroll"); sc.scrollTop = sc.scrollHeight; newBelow(0); markSeen(); };
 $("scroll").addEventListener("scroll", () => { if (unseenBelow && nearBottom($("scroll"))) newBelow(0); }, { passive: true });
 const clearDrop = () => document.querySelectorAll(".drop-before, .drop-after, .group-drop").forEach((x) => x.classList.remove("drop-before", "drop-after", "group-drop"));
 function renderChannels() {
@@ -2327,13 +2332,13 @@ function activityRead(cid, seq, threadId = null) {
 // Read positions live on the server, so they follow you to other devices.
 function markSeen() {
   const c = state.current;
-  if (!c || state.view !== "chat") return;
-  const seq = Math.max(state.cursor, c.last_seq);
+  if (!c || state.view !== "chat" || document.hidden || !nearBottom($("scroll"))) return;
+  const seq = state.cursor;
   c.unread = 0;   // what stays "for me" (unopened threads) comes back from the server
   if ((state.readSent[c.id] || 0) >= seq) return;
   state.readSent[c.id] = seq;
   api("POST", `/channels/${c.id}/read`, { body: { seq } })
-    .then((counts) => { c.for_me = counts.for_me; renderChannels(); activityRead(c.id, seq); })
+    .then((counts) => { c.last_read = Math.max(c.last_read || 0, counts.last_read); c.for_me = counts.for_me; renderChannels(); activityRead(c.id, seq); })
     .catch(() => { state.readSent[c.id] = 0; });
 }
 function updateMeta(live) {
@@ -2359,7 +2364,7 @@ async function openChannel(id) {
   showChat();
   if (state.poll) state.poll.abort();
   if (state.panel && state.panel.type !== "profile") closePanel();
-  Object.assign(state, { current: c, roots: [], cursor: c.last_seq, oldest: null, hasOlder: false, loadingOlder: false, editCursor: c.edit_rev || 0, editing: null });
+  Object.assign(state, { current: c, roots: [], cursor: c.last_seq, unreadFrom: null, oldest: null, hasOlder: false, loadingOlder: false, editCursor: c.edit_rev || 0, editing: null });
   newBelow(0);
   state.byId.clear();
   store.set("channel", c.name);
@@ -2381,7 +2386,13 @@ async function openChannel(id) {
     page.messages.forEach(remember);
     state.roots = page.messages; state.hasOlder = page.has_more;
     state.oldest = page.messages.length ? page.messages[0].seq : null;
+    if (c.unread) {
+      const unread = page.messages.filter(m => !m.history && m.sender.id !== state.me.id && m.seq > (c.last_read || 0));
+      state.unreadFrom = unread.at(-Math.min(c.unread, unread.length))?.seq ?? null;
+    }
     renderFeed(true);
+    const divider = $("messages").querySelector(".unread-divider");
+    if (divider && !document.hidden) divider.scrollIntoView({block: "start"});
   } catch (e) { if (navigation !== channelNavigation) return; $("messages").innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
   markSeen(); renderChannels();
   pollLoop(c);
@@ -2406,6 +2417,7 @@ function renderOlderMarker() {
 }
 $("scroll").addEventListener("scroll", () => {
   if (state.view === "chat" && state.hasOlder && !state.loadingOlder && $("scroll").scrollTop < 600) loadOlder();
+  if (state.view === "chat" && nearBottom($("scroll"))) markSeen();
 }, { passive: true });
 const remember = (m) => {
   if (!m.thread_id && m.subscription) beginSubscriptionRead(m.id);   // a fresh snapshot supersedes older reads
@@ -2458,12 +2470,18 @@ async function pollLoop(c) {
       const page = await api("GET", `/channels/${c.id}/messages?after=${state.cursor}&limit=200&wait=25&edits_after=${state.editCursor}`, { signal: ctrl.signal });
       if (state.current !== c || navigation !== channelNavigation) return;
       if (page.edit_cursor != null) state.editCursor = Math.max(state.editCursor, page.edit_cursor);
+      const taskPanel = state.panel;
+      if (taskPanel?.type === "channel-tasks" && (page.edits?.some(m => m.task_state) ||
+          page.messages.some(m => m.task_state || taskPanel.taskIds?.has(m.thread_id)))) refreshChannelTasks(taskPanel);
       if (page.edits && page.edits.length && page.edits.map(applyEdit).some(Boolean) && !page.messages.length) rerenderAfterEdit();
       if (page.messages.length) {
         await refreshSubscriptions([...new Set(page.messages.map((m) => m.thread_id).filter(Boolean))]);
         if (state.current !== c || navigation !== channelNavigation || ctrl.signal.aborted) return;
         const sc = $("scroll"), atBottom = nearBottom(sc);
         const fresh = page.messages.filter((m) => !state.byId.has(m.id) && !m.thread_id && !m.history && m.sender.id !== state.me.id).length;
+        if (fresh && (!atBottom || document.hidden) && state.unreadFrom === null) {
+          state.unreadFrom = page.messages.find(m => !state.byId.has(m.id) && !m.thread_id && !m.history && m.sender.id !== state.me.id).seq;
+        }
         page.messages.forEach(ingest);
         state.cursor = page.next_cursor; c.last_seq = Math.max(c.last_seq, state.cursor);
         if (state.view === "chat") { renderFeed(atBottom); if (!atBottom && fresh) newBelow(unseenBelow + fresh); }
@@ -2781,7 +2799,7 @@ function messageHTML(m, first, { inThread = false, rootId = null } = {}) {
     if (p) h += `<div class="inreply">replying to ${esc(nameOf(p.sender))}</div>`;
   }
   const where = inThread ? "thread" : "feed", editingThis = state.editing && state.editing.id === m.id && state.editing.where === where;
-  if (m.task_state) h += `<button class="linkish" data-channel-tasks>Task · ${m.task_state === "done" ? "Done" : "Open"}</button>`;
+  if (m.task_state) h += `<button class="linkish" ${inThread ? "data-channel-tasks" : `data-thread="${m.id}"`}>Task · ${m.task_state === "done" ? "Done" : "Open"}</button>`;
   if (editingThis) {
     h += `<div class="edit-box"><textarea rows="1" aria-label="Edit message">${esc(state.editing.draft)}</textarea>` +
       `<div class="edit-bar"><span class="hint">${state.editing.error ? esc(state.editing.error) : "enter to save · esc to cancel"}</span>` +
@@ -2822,6 +2840,10 @@ function renderList(container, list, opts = {}) {
   for (const m of list) {
     const day = fmtDay(m.created_at);
     if (!opts.noDays && (!prev || fmtDay(prev.created_at) !== day)) { container.insertAdjacentHTML("beforeend", `<div class="day label">${esc(day)}</div>`); prev = null; }
+    if (!opts.inThread && m.seq === state.unreadFrom) {
+      container.insertAdjacentHTML("beforeend", '<div class="unread-divider" role="separator" aria-label="New messages">New messages</div>');
+      prev = null;
+    }
     const grouped = prev && prev.sender.id === m.sender.id && m.created_at - prev.created_at < 300 && !(prev.replies && prev.replies.count && !opts.inThread);
     const el = document.createElement("div");
     el.className = "msg" + (grouped ? "" : " first") + (state.panel && state.panel.type === "thread" && state.panel.root.id === m.id && !opts.inThread ? " open-thread" : "") +
@@ -4770,17 +4792,17 @@ function closePanel() {
 $("panel-close").onclick = closePanel;
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && state.panel && !document.querySelector("dialog[open]")) closePanel(); });
 
-async function openThread(rootId) {
+async function openThread(rootId, initialPage = null) {
   const c = state.current, root = state.byId.get(rootId);
   if (!c || !root) return;
   const navigation = channelNavigation;
   state.panel = { type: "thread", root }; state.thread = [];
-  openPanel("thread", "Thread", c.kind === "dm" ? channelTitle(c) : "#" + c.name);
+  openPanel("thread", root.task_state ? "Task discussion" : "Thread", c.kind === "dm" ? channelTitle(c) : "#" + c.name);
   $("panel-scroll").innerHTML = `<div class="empty">Loading…</div>`;
-  mountComposer($("panel-composer"), { placeholder: "Reply…", replyTo: () => root.id });
+  mountComposer($("panel-composer"), { placeholder: root.task_state ? "Post a task update…" : "Reply…", replyTo: () => root.id });
   renderFeed(false);
   const version = subscriptionVersions.get(rootId), read = beginSubscriptionRead(rootId);
-  const page = await api("GET", `/channels/${c.id}/messages?thread=${rootId}&limit=500`);
+  const page = initialPage || await api("GET", `/channels/${c.id}/messages?thread=${rootId}&limit=500`);
   if (navigation !== channelNavigation || !state.panel || state.panel.root !== root) return;
   for (const m of page.messages) { if (!state.byId.has(m.id)) remember(m); }
   const freshRoot = page.messages.find((m) => m.id === rootId);
@@ -4848,6 +4870,7 @@ async function copyText(text, el) {
 }
 
 // ------------------------------------------------------------------ channel doc
+let taskExpiryTimer;
 async function refreshChannelTasks(panel) {
   const request = ++panel.request;
   try {
@@ -4855,8 +4878,28 @@ async function refreshChannelTasks(panel) {
     if (state.panel !== panel || request !== panel.request) return;
     const list = $("shared-task-list");
     const writable = canWriteHere(panel.channel);
-    const html = tasks.map(task => `<label class="shared-task-row"><input type="checkbox" data-task-id="${task.id}"
-      ${task.task_state === "done" ? "checked" : ""} ${writable ? "" : "disabled"}><span>${esc(task.body)}</span></label>`).join("")
+    panel.taskIds = new Set(tasks.map(task => task.id));
+    const now = Date.now() / 1000;
+    const nextExpiry = tasks.reduce((next, task) => task.assignee_id && task.claim_until > now
+      ? Math.min(next, task.claim_until) : next, Infinity);
+    clearTimeout(taskExpiryTimer);
+    if (Number.isFinite(nextExpiry)) taskExpiryTimer = setTimeout(() => {
+      if (state.panel === panel) refreshChannelTasks(panel);
+    }, Math.ceil((nextExpiry - now) * 1000));
+    const html = tasks.map(task => {
+      const assignments = Object.hasOwn(task, "assignee_id");
+      const claimed = task.assignee_id && task.claim_until > now;
+      const manage = claimed && (task.assignee_id === state.me.id || can("manage"));
+      return `<article class="shared-task-card"><label class="shared-task-row"><input type="checkbox" data-task-id="${task.id}"
+        ${task.task_state === "done" ? "checked" : ""} ${writable ? "" : "disabled"}><span>${esc(task.body)}</span></label>
+        <div class="shared-task-actions">
+          <button class="linkish" data-discuss-task="${task.id}">Discussion${task.replies ? ` (${task.replies})` : ""}</button>
+          ${assignments && task.task_state === "open" ? `<small>${claimed ? esc(task.assignee) : "Unassigned"}</small>` : ""}
+          ${assignments && writable && task.task_state === "open" && !claimed ? `<button class="linkish" data-task-action="claim" data-task="${task.id}">Claim</button>` : ""}
+          ${writable && manage ? `<button class="linkish" data-task-action="handoff" data-task="${task.id}">Hand off</button>
+            <button class="linkish" data-task-action="release" data-task="${task.id}">Release</button>` : ""}
+        </div></article>`;
+    }).join("")
       || '<p class="small">No tasks in this channel yet.</p>';
     if (html !== panel.lastHtml) { list.innerHTML = html; panel.lastHtml = html; }
   } catch (e) {
@@ -4888,6 +4931,51 @@ function openChannelTasks() {
       await refreshChannelTasks(panel);
     } catch (err) { if (state.panel === panel) $("shared-task-error").textContent = err.message; }
     finally { button.disabled = false; input.readOnly = false; }
+  };
+  $("shared-task-list").onclick = async e => {
+    const discussion = e.target.closest("[data-discuss-task]");
+    const action = e.target.closest("[data-task-action]");
+    if (!discussion && !action) return;
+    const error = $("shared-task-error");
+    error.textContent = "";
+    try {
+      if (discussion) {
+        const id = Number(discussion.dataset.discussTask);
+        if (state.byId.has(id)) return await openThread(id);
+        const page = await api("GET", `/channels/${channel.id}/messages?thread=${id}&limit=500`);
+        if (state.panel !== panel) return;
+        const root = page.messages.find(m => m.id === id);
+        if (!root) throw new Error("Task is unavailable.");
+        remember(root);
+        return await openThread(id, page);
+      }
+      const request = {action: action.dataset.taskAction};
+      const assign = async () => {
+        await api("POST", `/channels/${channel.id}/tasks/${action.dataset.task}/assignment`, {body: request});
+        if (state.panel === panel) await refreshChannelTasks(panel);
+      };
+      if (request.action !== "handoff") return await assign();
+      const {members} = await api("GET", `/channels/${channel.id}/members`);
+      if (state.panel !== panel || !action.isConnected) return;
+      const select = document.createElement("select");
+      select.setAttribute("aria-label", "Hand off to");
+      select.add(new Option("Choose a channel member…", ""));
+      for (const member of members) {
+        if (member.id !== state.me.id && !member.disabled && ["member", "guest", "admin"].includes(member.role)) {
+          select.add(new Option(nameOf(member), member.id));
+        }
+      }
+      select.onchange = async () => {
+        if (!select.value) return;
+        select.disabled = true;
+        request.assignee_id = Number(select.value);
+        try { await assign(); }
+        catch (err) { if (state.panel === panel) error.textContent = err.message; }
+        finally { select.disabled = false; }
+      };
+      action.replaceWith(select);
+      select.focus();
+    } catch (err) { if (state.panel === panel) error.textContent = err.message; }
   };
   $("shared-task-list").onchange = async e => {
     const box = e.target.closest("[data-task-id]");
