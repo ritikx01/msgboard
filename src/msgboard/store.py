@@ -1,3 +1,4 @@
+# Modified by ritikx01 from Hugging Face's msgboard.
 """All SQL lives here. Functions take a connection and do not manage transactions.
 
 Read functions are called on a reader connection; write functions are called by
@@ -1257,6 +1258,7 @@ def _message_json(row) -> dict:
             "role": row["s_role"],
         },
         "body": row["body"],
+        **({"task_state": row["task_state"]} if "task_state" in row.keys() and row["task_state"] else {}),
         "reply_to": row["reply_to"],
         "thread_id": row["thread_id"],
         "attachments": json.loads(row["attachments"]) if row["attachments"] else [],
@@ -1271,7 +1273,7 @@ def _message_json(row) -> dict:
 def normalize_payload(channel_id: int, payload: Any) -> tuple[dict, str]:
     if not isinstance(payload, dict):
         raise bad_request("request body must be a JSON object")
-    unknown = set(payload) - {"body", "reply_to", "attachments"}
+    unknown = set(payload) - {"body", "reply_to", "attachments", "channel_task"}
     if unknown:
         raise bad_request(f"unknown fields: {sorted(unknown)}")
     body = payload.get("body")
@@ -1292,6 +1294,10 @@ def normalize_payload(channel_id: int, payload: Any) -> tuple[dict, str]:
         "reply_to": reply_to,
         "attachments": list(dict.fromkeys(attachments)),   # keep the order they were attached in
     }
+    if "channel_task" in payload:
+        if payload["channel_task"] is not True or reply_to is not None or not body.strip():
+            raise bad_request("a channel task requires channel_task=true, a title, and no reply_to")
+        normalized["channel_task"] = True
     # The fingerprint sorts attachments (order does not make a different message) and keeps
     # "metadata": None so it matches messages stored before that field was removed.
     fingerprint = dict(normalized, attachments=sorted(normalized["attachments"]), metadata=None)
@@ -1302,6 +1308,8 @@ def normalize_payload(channel_id: int, payload: Any) -> tuple[dict, str]:
 def post_message(conn, p: Principal, channel_id: int, request_id: str, normalized: dict,
                  payload_hash: str, now: float) -> tuple[dict, bool]:
     channel = channel_for(conn, p, channel_id, "messages:write")
+    if normalized.get("channel_task") and channel["kind"] == "dm":
+        raise bad_request("create a shared task in a channel")
     prior = conn.execute(
         MESSAGE_SELECT + " WHERE m.sender_id = ? AND m.request_id = ?", (p.id, request_id)
     ).fetchone()
@@ -1350,12 +1358,36 @@ def post_message(conn, p: Principal, channel_id: int, request_id: str, normalize
             (channel_id, p.id, p.id, now))
         if joined.rowcount:
             audit(conn, p.id, "channel.add_member", f"channel:{channel_id}", {"principal_id": p.id}, now)
+    if normalized.get("channel_task"):
+        conn.execute("UPDATE messages SET task_state='open' WHERE id=?", (cur.lastrowid,))
     _record_mentions(conn, channel, cur.lastrowid, normalized["body"], p.id)
     row = conn.execute(MESSAGE_SELECT + " WHERE m.id = ?", (cur.lastrowid,)).fetchone()
     out = _message_json(row)
     _attach_mentions(conn, [out])
     _attach_reactions(conn, [out], p.id)
     return out, True
+
+
+def channel_tasks(conn, p: Principal, channel_id: int) -> dict:
+    channel_for(conn, p, channel_id)
+    rows = conn.execute("SELECT id, body, task_state FROM messages WHERE channel_id=? AND task_state IS NOT NULL "
+                        "ORDER BY id DESC", (channel_id,))
+    return {"tasks": [dict(row) for row in rows]}
+
+
+def set_channel_task_state(conn, p: Principal, channel_id: int, message_id: int, payload: Any) -> dict:
+    channel = channel_for(conn, p, channel_id, "messages:write")
+    if not isinstance(payload, dict) or set(payload) != {"state"} or payload["state"] not in ("open", "done"):
+        raise bad_request("state must be open or done")
+    row = conn.execute("SELECT task_state FROM messages WHERE channel_id=? AND id=? AND task_state IS NOT NULL",
+                       (channel_id, message_id)).fetchone()
+    if row is None:
+        raise not_found("no such task in this channel")
+    if row["task_state"] != payload["state"]:
+        revision = channel["edit_rev"] + 1
+        conn.execute("UPDATE channels SET edit_rev=? WHERE id=?", (revision, channel_id))
+        conn.execute("UPDATE messages SET task_state=?, edit_rev=? WHERE id=?", (payload["state"], revision, message_id))
+    return {"id": message_id, "task_state": payload["state"]}
 
 
 def edit_message(conn, p: Principal, channel_id: int, message_id: int, payload: Any, now: float) -> tuple[dict, bool]:

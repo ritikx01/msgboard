@@ -1,3 +1,4 @@
+# Modified by ritikx01 from Hugging Face's msgboard.
 """Personal tasks use real identities, ordinary messages and durable receipts."""
 
 import concurrent.futures
@@ -25,6 +26,62 @@ def fails(status, fn, *args, **kwargs):
 
 def ids(page):
     return [item["id"] for item in page["items"]]
+
+
+def test_shared_task_follows_channel_permissions(env):
+    _, token_a, a = env.human("a")
+    b_id, token_b, b = env.human("b")
+    _, outsider_token, _ = env.human("outsider")
+    viewer_id, viewer_token, _ = env.human("observer", role="viewer")
+    cid = a.create_channel("project", private=True)["id"]
+    a.add_member(cid, b_id["id"])
+    a.add_member(cid, viewer_id["id"])
+    with env.http(token_a) as author, env.http(token_b) as member, env.http(outsider_token) as outsider, env.http(viewer_token) as viewer:
+        payload = {"body": "Review the design", "channel_task": True}
+        headers = {"Idempotency-Key": "create-design-review"}
+        path = f"/channels/{cid}"
+        result = author.post(path + "/messages", json=payload, headers=headers)
+        assert result.status_code == 201
+        task_id = result.json()["id"]
+        assert author.post(path + "/messages", json=payload, headers=headers).json()["id"] == task_id
+        change = path + f"/tasks/{task_id}"
+        assert member.get(path + "/tasks").json()["tasks"] == [
+            {"id": task_id, "body": "Review the design", "task_state": "open"}]
+        assert viewer.get(path + "/tasks").status_code == 200
+        assert viewer.put(change, json={"state": "done"}).status_code == 403
+        assert outsider.get(path + "/tasks").status_code == 404
+        assert outsider.put(change, json={"state": "done"}).status_code == 404
+        assert member.put(change, json={"state": "done"}).status_code == 200
+        assert a.read(cid)["messages"][0]["task_state"] == "done"
+        assert a.tasks()["items"] == [] and b.tasks()["items"] == []
+        a.remove_member(cid, b_id["id"])
+        assert member.get(path + "/tasks").status_code == 404
+
+
+def test_members_share_channel_tasks_in_browser(env):
+    import os
+    pw = pytest.importorskip("playwright.sync_api")
+    _, first_token, _ = env.human("first")
+    _, second_token, _ = env.human("second")
+    env.op.create_channel("design")
+    with pw.sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"))
+        def enter(token):
+            page = browser.new_page()
+            page.add_init_script("localStorage.setItem('msgboard:token'," + json.dumps(token) + ")")
+            page.route("https://cdnjs.cloudflare.com/**", lambda route: route.abort())
+            page.goto(env.url + "/#design")
+            page.get_by_role("button", name="Channel tasks").click()
+            return page
+        first = enter(first_token)
+        second = enter(second_token)
+        first.get_by_role("textbox", name="Task title").fill("Check the release")
+        first.get_by_role("button", name="Create task").click()
+        second.get_by_role("checkbox", name="Check the release").check(timeout=12000)
+        pw.expect(first.get_by_role("checkbox", name="Check the release")).to_be_checked(timeout=12000)
+        second.locator("#panel-close").click()
+        pw.expect(second.locator("#messages")).to_contain_text("Task · Done")
+        browser.close()
 
 
 def test_tasks_is_personal_and_only_writable_agents_propose(env):

@@ -1,3 +1,4 @@
+# Modified by ritikx01 from Hugging Face's msgboard.
 """HTTP API: one process, one serialized SQLite writer, a small reader pool."""
 
 from __future__ import annotations
@@ -663,6 +664,17 @@ def create_app(board: Board, dashboard: bool = True) -> FastAPI:
             finally:
                 if not published:
                     await db.write(transfer.cleanup_ghosts, prepared)
+
+    @app.get("/v1/channels/{channel_id}/tasks")
+    async def channel_tasks(channel_id: int, request: Request):
+        return await db.read(store.channel_tasks, await authn(request), channel_id)
+
+    @app.put("/v1/channels/{channel_id}/tasks/{message_id}")
+    async def set_channel_task_state(channel_id: int, message_id: int, request: Request):
+        result = await db.write(store.set_channel_task_state, await authn(request), channel_id, message_id,
+                                await _json_body(request))
+        board.notifier.notify(channel_id)
+        return result
 
     @app.get("/v1/channels/{channel_id}/doc")
     async def get_doc(channel_id: int, request: Request):

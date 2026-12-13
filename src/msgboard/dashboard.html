@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- Modified by ritikx01 from Hugging Face's msgboard. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -120,6 +121,11 @@ aside { background: var(--panel); border-right: 1px solid var(--rule); display: 
 .doc-ver.on .small { color: inherit; opacity: .7; }
 #doc-old .doc-body { border-left: 2px solid var(--rule-2); padding-left: 12px; }
 #ch-doc { margin-left: 0; }
+#ch-tasks:has(+ #ch-info.hidden) { display: none; }
+.shared-task-row { display: flex; gap: 8px; align-items: baseline; margin: 12px 0; overflow-wrap: anywhere; }
+.shared-task-row input { flex: none; }
+#shared-task-form { display: flex; gap: 6px; margin-bottom: 16px; }
+#shared-task-form input { flex: 1; min-width: 0; }
 .topbar .meta + #ch-doc, .topbar #ch-doc:first-of-type { margin-left: auto; }
 #ch-join { align-self: center; margin-left: auto; }
 #ch-join.hidden + #ch-doc { margin-left: auto; }
@@ -1050,6 +1056,7 @@ dialog input[type=text] { width: 100%; margin: 4px 0 12px; }
       <span class="label meta" id="ch-meta"></span>
       <button class="btn small hidden" id="ch-join" title="Join to get this channel in your activity and notifications">Join channel</button>
       <button class="info-btn hidden" id="ch-doc" aria-label="Channel doc" title="Channel doc"></button>
+      <button class="btn ghost small hidden" id="ch-tasks" aria-label="Channel tasks">Tasks</button>
       <button class="info-btn hidden" id="ch-info" aria-label="Channel info" aria-haspopup="dialog" aria-expanded="false" title="Channel info">
         <svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7.2"/><path d="M9 8v5"/><path d="M9 5.2h.01" stroke-width="2.2" stroke-linecap="round"/></svg></button>
     </div>
@@ -1820,6 +1827,18 @@ const signinError = (e) => /^suspended/.test(e.message)
   ? "Your account is suspended by an admin" + (e.message.length > 9 ? ". Reason: " + e.message.slice(11) : ".")
   : "Your sign-in is no longer valid: " + e.message;
 let refreshTimer = null;
+let refreshingDashboard = false;
+async function refreshDashboard() {
+  if (!state.me || document.hidden || refreshingDashboard) return;
+  refreshingDashboard = true;
+  try {
+    await Promise.all([refreshChannels(), state.view === "activity" && loadActivity({ background: true }),
+      state.panel?.type === "channel-tasks" && refreshChannelTasks(state.panel)]);
+  } finally {
+    refreshingDashboard = false;
+  }
+}
+document.addEventListener("visibilitychange", refreshDashboard);
 let renderLibs = null;
 async function boot() {
   if (!renderLibs) renderLibs = loadRenderLibs();
@@ -1844,6 +1863,10 @@ async function boot() {
   $("show-private").checked = !!(state.me.prefs && state.me.prefs.show_private);
   await Promise.all([refreshChannels(), renderLibs]);
   initNotify(); refreshTasksBadge();
+  if (!refreshTimer) {
+    refreshTimer = setInterval(refreshDashboard, 5000);
+    setInterval(refreshPresence, 30000); refreshPresence();
+  }
   if (location.hash === "#settings") return openSettings();
   if (location.hash === "#activity") return openActivity();
   if (/^#(?:tasks|queue)(?:\/[^/]+)?$/.test(location.hash) && state.me.identity_type === "user") return openTasks(location.hash.split("/")[1] || null);
@@ -1857,7 +1880,6 @@ async function boot() {
   const want = decodeURIComponent(location.hash.slice(1)) || store.get("channel");
   const pick = state.channels.find((c) => c.name === want) || state.channels.find((c) => c.kind !== "dm") || state.channels[0];
   if (pick) openChannel(pick.id); else showNoChannels();
-  if (!refreshTimer) { refreshTimer = setInterval(refreshChannels, 10000); setInterval(refreshPresence, 30000); refreshPresence(); }
 }
 function renderMe() {
   $("me-name").textContent = nameOf(state.me);
@@ -2349,6 +2371,7 @@ async function openChannel(id) {
   $("ch-desc").textContent = "";
   $("members-open").classList.add("hidden");
   $("ch-info").classList.remove("hidden"); $("ch-doc").classList.toggle("hidden", !docsOn()); closeInfo();
+  $("ch-tasks").classList.toggle("hidden", c.kind === "dm");
   $("messages").innerHTML = "";
   updateMeta(false); renderChannels();
   mountComposer($("composer"), { placeholder: c.kind === "dm" ? "Message " + channelTitle(c) : "Message #" + c.name, replyTo: () => null });
@@ -2641,7 +2664,7 @@ if (window.visualViewport) window.visualViewport.addEventListener("resize", reac
 function applyEdit(m) {
   // the same message can be held in several places (feed, thread panel, thread root); update every copy
   const copies = new Set([state.byId.get(m.id), state.panel && state.panel.root, ...state.roots, ...state.thread].filter((x) => x && x.id === m.id));
-  copies.forEach((x) => Object.assign(x, { body: m.body, edited_at: m.edited_at, mentions: m.mentions }, m.reactions ? { reactions: m.reactions } : {}));
+  copies.forEach((x) => Object.assign(x, { body: m.body, edited_at: m.edited_at, mentions: m.mentions, task_state: m.task_state }, m.reactions ? { reactions: m.reactions } : {}));
   return copies.size > 0;
 }
 function rerenderAfterEdit() {
@@ -2758,6 +2781,7 @@ function messageHTML(m, first, { inThread = false, rootId = null } = {}) {
     if (p) h += `<div class="inreply">replying to ${esc(nameOf(p.sender))}</div>`;
   }
   const where = inThread ? "thread" : "feed", editingThis = state.editing && state.editing.id === m.id && state.editing.where === where;
+  if (m.task_state) h += `<button class="linkish" data-channel-tasks>Task · ${m.task_state === "done" ? "Done" : "Open"}</button>`;
   if (editingThis) {
     h += `<div class="edit-box"><textarea rows="1" aria-label="Edit message">${esc(state.editing.draft)}</textarea>` +
       `<div class="edit-bar"><span class="hint">${state.editing.error ? esc(state.editing.error) : "enter to save · esc to cancel"}</span>` +
@@ -3267,6 +3291,7 @@ document.addEventListener("click", (e) => {
   if (rchip) { if (pressedOpen) { pressedOpen = false; return; }   // that was a long press: it opened the list
     if (!rchip.disabled) toggleReaction(Number(rchip.dataset.mid), rchip.dataset.react); return; }
   const edit = e.target.closest("[data-edit]");
+  if (e.target.closest("[data-channel-tasks]")) { openChannelTasks(); return; }
   if (edit) { startEdit(Number(edit.dataset.edit), edit.dataset.where); return; }
   if (e.target.closest("[data-edit-save]")) { saveEdit(); return; }
   if (e.target.closest("[data-edit-cancel]")) { cancelEdit(); return; }
@@ -3595,7 +3620,6 @@ function leaveTasks() {
 async function openTasks(itemId = null) {
   if (!state.me || state.me.identity_type !== "user") return;
   const entering = state.view !== "tasks";
-  if (!refreshTimer) { refreshTimer = setInterval(refreshChannels, 10000); setInterval(refreshPresence, 30000); refreshPresence(); }
   state.view = "tasks";
   if (state.poll) state.poll.abort();
   state.current = null; closePanel(); renderChannels(); closeInfo();
@@ -4824,6 +4848,60 @@ async function copyText(text, el) {
 }
 
 // ------------------------------------------------------------------ channel doc
+async function refreshChannelTasks(panel) {
+  const request = ++panel.request;
+  try {
+    const { tasks } = await api("GET", `/channels/${panel.channel.id}/tasks`);
+    if (state.panel !== panel || request !== panel.request) return;
+    const list = $("shared-task-list");
+    const writable = canWriteHere(panel.channel);
+    const html = tasks.map(task => `<label class="shared-task-row"><input type="checkbox" data-task-id="${task.id}"
+      ${task.task_state === "done" ? "checked" : ""} ${writable ? "" : "disabled"}><span>${esc(task.body)}</span></label>`).join("")
+      || '<p class="small">No tasks in this channel yet.</p>';
+    if (html !== panel.lastHtml) { list.innerHTML = html; panel.lastHtml = html; }
+  } catch (e) {
+    if (state.panel !== panel || request !== panel.request) return;
+    if (e.status === 403 || e.status === 404) { $("shared-task-list").replaceChildren(); panel.lastHtml = null; }
+    $("shared-task-error").textContent = e.message;
+  }
+}
+function openChannelTasks() {
+  const channel = state.current;
+  if (!channel || channel.kind === "dm") return;
+  const panel = state.panel = { type: "channel-tasks", channel, request: 0 };
+  openPanel(panel.type, "Channel tasks", "#" + channel.name);
+  const formHtml = canWriteHere(channel) ? `<form id="shared-task-form"><input required aria-label="Task title"
+    placeholder="Task title"><button class="btn" type="submit">Create task</button></form>` : "";
+  $("panel-scroll").innerHTML = `<div class="pad">${formHtml}<div id="shared-task-error" role="alert"></div><div id="shared-task-list">Loading…</div></div>`;
+  const form = $("shared-task-form");
+  let lastTitle, requestKey;
+  if (form) form.onsubmit = async e => {
+    e.preventDefault();
+    const input = form.querySelector("input"), button = form.querySelector("button"), title = input.value.trim();
+    if (!title || button.disabled) return;
+    if (title !== lastTitle) { requestKey = uid(); lastTitle = title; }
+    button.disabled = true; input.readOnly = true; $("shared-task-error").textContent = "";
+    try {
+      await api("POST", `/channels/${channel.id}/messages`, {body: {body: title, channel_task: true}, headers: {"Idempotency-Key": requestKey}});
+      if (state.panel !== panel) return;
+      input.value = ""; lastTitle = null;
+      await refreshChannelTasks(panel);
+    } catch (err) { if (state.panel === panel) $("shared-task-error").textContent = err.message; }
+    finally { button.disabled = false; input.readOnly = false; }
+  };
+  $("shared-task-list").onchange = async e => {
+    const box = e.target.closest("[data-task-id]");
+    if (!box) return;
+    box.disabled = true; $("shared-task-error").textContent = "";
+    try {
+      await api("PUT", `/channels/${channel.id}/tasks/${box.dataset.taskId}`, {body: {state: box.checked ? "done" : "open"}});
+    } catch (err) { box.checked = !box.checked; if (state.panel === panel) $("shared-task-error").textContent = err.message; }
+    finally { box.disabled = false; if (state.panel === panel) await refreshChannelTasks(panel); }
+  };
+  refreshChannelTasks(panel);
+}
+$("ch-tasks").onclick = openChannelTasks;
+
 const docsOn = () => !state.me || !state.me.settings || state.me.settings.channel_docs !== false;
 const DOC_ICON = `<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4.5 2.5h6l3 3v10h-9z"/><path d="M10.5 2.5v3h3"/><path d="M6.8 9h4.4M6.8 11.5h4.4"/></svg>`;
 $("ch-doc").innerHTML = DOC_ICON;
@@ -5354,7 +5432,7 @@ async function openActivity() {
 }
 // Fetch Activity. Only the newest request may land: an older answer arriving late never replaces a newer one.
 let activityLoads = 0;
-async function loadActivity() {
+async function loadActivity({ background = false } = {}) {
   const mine = ++activityLoads;
   let res;
   try {
@@ -5364,6 +5442,8 @@ async function loadActivity() {
   }
   catch (e) { if (mine === activityLoads && state.view === "activity" && !state.activityData) $("activity").innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
   if (mine !== activityLoads || state.view !== "activity") return;
+  // Keep keyboard focus, expanded messages and scroll position when the feed hasn't changed.
+  if (background && JSON.stringify(state.activityData) === JSON.stringify(res)) return;
   state.activityData = res;
   renderActivity();
 }

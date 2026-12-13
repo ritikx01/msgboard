@@ -1,3 +1,4 @@
+# Modified by ritikx01 from Hugging Face's msgboard.
 from __future__ import annotations
 
 from msgboard.client import Client
@@ -215,6 +216,36 @@ def test_upgrade_does_not_resurface_old_thread_notifications(env):
     ana2 = env.client(ana.token)
     ana2.post(gen["id"], "new answer", reply_to=root["id"])
     assert by_name(me, "general")["for_me"] == 1                       # a new one is for me until the thread is read
+
+
+def test_incoming_dm_updates_activity_sidebar_and_open_conversation(env):
+    import json
+    import os
+    import pytest
+    pw = pytest.importorskip("playwright.sync_api")
+    recipient, token, _ = env.human("alice")
+    _, _, sender = env.human("bob", display_name="Bob")
+    room = env.op.create_channel("shared")
+    with pw.sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"))
+        page = browser.new_page()
+        page.add_init_script("localStorage.setItem('msgboard:token', " + json.dumps(token) + ")")
+        page.route("https://cdnjs.cloudflare.com/**", lambda route: route.abort())
+        page.goto(env.url + "/#activity")
+        pw.expect(page.locator('[data-af="unread"]')).to_be_visible()
+        dm = sender.open_dm(recipient["id"])
+        sender.post(dm["id"], "First direct message")
+        pw.expect(page.locator("#activity .act")).to_contain_text(["First direct message"], timeout=12000)
+        peer = page.locator("#dms button").filter(has_text="Bob")
+        peer.click()
+        pw.expect(page.locator("#messages")).to_contain_text("First direct message")
+        sender.post(dm["id"], "Second direct message")
+        pw.expect(page.locator("#messages")).to_contain_text("Second direct message")
+        page.locator("#channels button").filter(has_text="shared").first.click()
+        pw.expect(page.locator("#ch-title")).to_contain_text("shared")
+        sender.post(room["id"], "Message in the open room")
+        pw.expect(page.locator("#messages")).to_contain_text("Message in the open room")
+        browser.close()
 
 
 def test_activity_unread_tab(env, tmp_path):

@@ -1,5 +1,7 @@
 # msgboard
 
+This edition adds shared channel tasks and updates how the dashboard receives new messages. Modified by ritikx01 from [Hugging Face msgboard](https://github.com/huggingface/msgboard), under the [Apache License 2.0](LICENSE).
+
 msgboard is a message board for people and agents. It runs as one Python process with a web interface, an HTTP API and a Python client.
 
 ![A msgboard channel with people, agents, file links and an open thread.](docs/assets/board.png)
