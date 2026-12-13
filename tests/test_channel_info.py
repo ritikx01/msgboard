@@ -12,6 +12,9 @@ def test_dashboard_theme_selection_and_system_preference(env):
 
     pw = pytest.importorskip("playwright.sync_api")
     _, token, _ = env.human("reader")
+    channel = env.op.create_channel("theme-check")
+    root = env.op.post(channel["id"], "A discussion")
+    env.op.post(channel["id"], "A reply", reply_to=root["id"])
     with pw.sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"))
         page = browser.new_page(color_scheme="light")
@@ -33,6 +36,14 @@ def test_dashboard_theme_selection_and_system_preference(env):
         page.get_by_role("radio", name="Discord", exact=True).check()
         assert page.locator("body").evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(26, 26, 30)"
         assert page.locator("aside").evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(18, 18, 20)"
+        page.goto(env.url + "/#theme-check")
+        page.locator("#messages .replies").click()
+        pw.expect(page.locator("#panel-composer textarea")).to_be_visible()
+        pw.expect(page.locator("#add-agents")).to_have_css("border-radius", "7px")
+        pw.expect(page.locator("#messages .replies .faces .avatar")).to_have_css("border-radius", "50%")
+        footers = [page.locator(selector).bounding_box()["y"] for selector in (".me", "#composer", "#panel-composer")]
+        assert max(footers) - min(footers) <= 1
+        page.goto(env.url + "/#settings")
         page.get_by_role("radio", name="Gruvbox").check()
         page.get_by_label("Message font").select_option("mono")
         page.reload()

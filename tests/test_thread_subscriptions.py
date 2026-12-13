@@ -26,9 +26,12 @@ def test_subscription_overrides_activity_counts_permissions_and_survives_restart
     counts = next(c for c in reader.list_channels() if c["id"] == cid)
     assert (counts["for_me"], counts["threads_for_me"]) == (1, 1)
     assert reader.read(cid)["messages"][0]["replies"]["for_me_unread"] == 1
+    summary = reader.read(cid)["messages"][0]["replies"]
+    assert summary["unread"] == 2 and summary["first_unread_seq"] == old["seq"]
     assert reader.thread_subscriptions(cid, [tid, tid]) == [reader.thread_subscription(cid, tid)]
     assert reader.mark_read(cid, reply["seq"])["for_me"] == 1
     assert reader.mark_thread_read(cid, tid, reply["seq"])["for_me"] == 0
+    assert reader.thread_subscription(cid, tid)["unread"] == 0
 
     reader.subscribe_thread(cid, tid, False)
     reader.post(cid, "I joined, but keep my explicit opt-out", reply_to=tid)
@@ -87,7 +90,9 @@ def test_subscription_overrides_activity_counts_permissions_and_survives_restart
     assert dm_quiet["id"] not in ids and {dm_mention["id"], dm_other["id"]} <= ids
     env.restart()
     reader = env.client(token)
-    assert reader.thread_subscription(cid, tid)["mode"] == "subscribed"
+    persisted = reader.thread_subscription(cid, tid)
+    assert persisted["mode"] == "subscribed"
+    assert persisted["unread"] == 3 and persisted["first_unread_seq"] == quiet["seq"]
     assert reader.thread_subscription(dm["id"], dm_root["id"])["mode"] == "unsubscribed"
     env.op.delete_message(cid, tid)                  # subscriptions cannot block root/channel deletion
     with pytest.raises(BoardError) as exc:
@@ -248,4 +253,45 @@ def test_subscription_buttons_share_state_on_desktop_and_touch(env, tmp_path):
         assert errors == []
         phone.close()
         ctx.close()
+        browser.close()
+
+
+def test_unread_thread_separator_stays_until_reopening(env):
+    pw = pytest.importorskip("playwright.sync_api")
+    _, token, reader = env.human("reader")
+    _, _, author = env.human("author")
+    cid = env.op.create_channel("project")["id"]
+    tid = author.post(cid, "Thread kickoff")["id"]
+    read = author.post(cid, "Already read", reply_to=tid)
+    reader.mark_thread_read(cid, tid, read["seq"])
+    first = author.post(cid, "First unread", reply_to=tid, request_id="unread-0")
+    for i in range(1, 9):
+        author.post(cid, f"Unread reply {i}\n\n" + ("More detail. " * 55), reply_to=tid, request_id=f"unread-{i}")
+
+    with pw.sync_playwright() as playwright:
+        browser = playwright.chromium.launch(executable_path=os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"))
+        page = browser.new_page(viewport={"width": 1440, "height": 800})
+        page.add_init_script("localStorage.setItem('msgboard:token', " + json.dumps(token) + ")")
+        page.goto(env.url + "/#project")
+        reply_button = page.locator(f"#messages .replies[data-thread='{tid}']")
+        pw.expect(reply_button.locator(".thread-unread-badge")).to_have_text("9 unread")
+        pw.expect(reply_button.locator(".rbadge")).to_have_count(0)
+
+        reply_button.click()
+        panel = page.locator("#panel-scroll")
+        divider = panel.get_by_role("separator", name="New replies")
+        pw.expect(divider).to_have_text("New")
+        assert divider.evaluate("el => Number(el.nextElementSibling.dataset.mid)") == first["id"]
+        assert reader.thread_subscription(cid, tid)["unread"] == 9
+        author.post(cid, "Arrived while reading", reply_to=tid, request_id="unread-9")
+        pw.expect(reply_button.locator(".thread-unread-badge")).to_have_text("10 unread")
+        pw.expect(panel.get_by_text("Arrived while reading")).to_have_count(1)
+        panel.evaluate("el => el.scrollTop = el.scrollHeight")
+        pw.expect(reply_button.locator(".thread-unread-badge")).to_have_count(0)
+        pw.expect(divider).to_have_count(1)
+        assert reader.thread_subscription(cid, tid)["unread"] == 0
+        page.locator("#panel-close").click()
+        reply_button.click()
+        pw.expect(panel.get_by_text("Arrived while reading")).to_be_visible()
+        pw.expect(divider).to_have_count(0)
         browser.close()

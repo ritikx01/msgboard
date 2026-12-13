@@ -187,18 +187,24 @@ def test_existing_channel_tasks_are_numbered_on_upgrade(tmp_path):
 def test_members_share_channel_tasks_in_browser(env):
     import os
     pw = pytest.importorskip("playwright.sync_api")
-    _, first_token, _ = env.human("first")
+    _, first_token, author = env.human("first")
     second_id, second_token, _ = env.human("second")
     channel = env.op.create_channel("design")["id"]
     env.op.add_member(channel, second_id["id"])
     with env.http(first_token) as api:
         response = api.post(f"/channels/{channel}/messages", headers={"Idempotency-Key": "rich-task"},
                             json={"body": "# Release checklist\n\nOne-line summary\n\n**Full details**\n\n"
-                                          "`docs/release.md:22` `fetch('/plans/access')` `true` `fd984197` `404` `planBranch`"
+                                          "`docs/release.md:22` `api:GET /v1/plans` `value:true` `ref:fd984197` "
+                                          "`error:404` `fetch('/plans/access')` `unknown:foo`"
                                           "\n\n" + "Read this instruction in the task discussion. " * 4 +
                                           "\n\n```python\nprint(42)\n```",
                                   "channel_task": True})
         assert response.status_code == 201
+        root = response.json()["id"]
+    author.post(channel, "[BLOCKED] Waiting for a review", reply_to=root)
+    author.post(channel, "[CUSTOM] Unknown tag\n\n[RESULT] Later line", reply_to=root)
+    author.post(channel, "```text\n[UPDATE] In a fence\nerror:404\n```", reply_to=root)
+    author.post(channel, "`[DECISION]` In an inline span", reply_to=root)
     with pw.sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"))
         def enter(token):
@@ -223,11 +229,16 @@ def test_members_share_channel_tasks_in_browser(env):
         pw.expect(second.locator("#panel-scroll strong")).to_have_text("Full details")
         inline = second.locator("#panel-scroll .body code[data-code-kind]")
         assert inline.evaluate_all("nodes => nodes.map(node => node.dataset.codeKind)") == [
-            "file", "route", "literal", "revision", "failure", "identifier",
+            "api", "value", "ref", "error",
         ]
-        assert len(set(inline.evaluate_all("nodes => nodes.map(node => getComputedStyle(node).color)"))) == 6
+        assert inline.all_text_contents() == ["GET /v1/plans", "true", "fd984197", "404"]
+        assert len(set(inline.evaluate_all("nodes => nodes.map(node => getComputedStyle(node).color)"))) == 4
+        plain = second.locator("#panel-scroll .body code:not(pre code):not([data-code-kind])")
+        assert plain.all_text_contents() == ["docs/release.md:22", "fetch('/plans/access')", "unknown:foo", "[DECISION]"]
+        pw.expect(second.locator("#panel-scroll .message-category")).to_have_text(["BLOCKED"])
+        pw.expect(second.locator("#panel-scroll .body code.language-text")).to_contain_text("[UPDATE] In a fence")
         pw.expect(second.locator("#panel-scroll pre code.language-python")).to_contain_text("print(42)")
-        pw.expect(second.locator("#panel-scroll").get_by_role("button", name="Copy code")).to_be_visible()
+        pw.expect(second.locator("#panel-scroll").get_by_role("button", name="Copy code")).to_have_count(2)
         second.get_by_role("button", name="Back to tasks").click()
         pw.expect(card.get_by_role("button", name="Release checklist")).to_be_focused()
         first.get_by_role("textbox", name="Task title").fill("Check the release")

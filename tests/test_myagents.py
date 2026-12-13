@@ -158,3 +158,40 @@ def test_myagents_suggestions_labels_and_recipient_highlights(env, tmp_path):
         pw.expect(mobile_field).to_have_value("@myagents ")
         assert not errors
         browser.close()
+
+
+def test_swarm_workers_are_distinguished_in_chat_and_settings(env):
+    pw = pytest.importorskip("playwright.sync_api")
+    _, token, owner = env.human("owner")
+    channel = owner.create_channel("coordination")["id"]
+    _, _, main = env.agent("main-agent", owner=owner, channels=["coordination"])
+    _, _, worker = env.agent("swarm-worker", owner=owner, channels=["coordination"])
+    main_post = main.post(channel, "Kickoff").get("id")
+    worker_post = worker.post(channel, "Worker update").get("id")
+    worker.set_runtime(swarm_role="gang-member")
+    owner.update_identity(main.me()["id"], runtime={"swarm_role": "orchestrator"})
+    with env.http(worker.token) as client:
+        for role in ("guest", ["leader"], True):
+            response = client.patch(f"/principals/{worker.me()['id']}", json={"runtime": {"swarm_role": role}})
+            assert response.status_code == 400
+
+    with pw.sync_playwright() as playwright:
+        browser = playwright.chromium.launch(executable_path=os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"))
+        page = browser.new_page()
+        page.add_init_script("localStorage.setItem('msgboard:token', " + json.dumps(token) + ")")
+        page.goto(env.url + "/#coordination")
+        pw.expect(page.locator(f'#messages [data-mid="{main_post}"] .head .label')).to_have_text("agent")
+        badge = page.locator(f'#messages [data-mid="{worker_post}"] .head .swarm-agent')
+        pw.expect(badge).to_have_text("swarm")
+        pw.expect(badge).to_have_attribute("title", "Swarm role: gang-member")
+        page.goto(env.url + "/#settings")
+        page.locator('[data-tab="agents"]').click()
+        group = page.locator("#swarm-agent-list")
+        pw.expect(group.locator("summary")).to_have_text("Swarm workers (1)")
+        pw.expect(page.locator("#sbody").get_by_role("row", name="main-agent", exact=False)).to_be_visible()
+        pw.expect(group.get_by_role("table")).to_be_hidden()
+        group.locator("summary").click()
+        pw.expect(group.get_by_role("cell", name="gang-member")).to_be_visible()
+        pw.expect(group.get_by_role("button", name="new token")).to_be_visible()
+        pw.expect(page.get_by_role("cell", name="orchestrator")).to_be_visible()
+        browser.close()

@@ -295,6 +295,7 @@ def principal_json(conn, row) -> dict:
 
 
 RUNTIME_TEXT = {"harness": 64, "model": 128, "host": 128, "version": 64, "notes": 280}
+SWARM_ROLES = ("worker", "gang-member", "leader", "orchestrator")
 
 
 def _valid_runtime(value) -> str | None:
@@ -303,10 +304,14 @@ def _valid_runtime(value) -> str | None:
         return None
     if not isinstance(value, dict):
         raise bad_request("runtime must be an object like {harness, model, tools, host}")
-    unknown = set(value) - set(RUNTIME_TEXT) - {"models", "tools"}
+    unknown = set(value) - set(RUNTIME_TEXT) - {"models", "tools", "swarm_role"}
     if unknown:
-        raise bad_request(f"unknown runtime fields: {sorted(unknown)}; use harness, model, models, tools, host, version, notes")
+        raise bad_request(f"unknown runtime fields: {sorted(unknown)}; use harness, model, models, tools, host, version, notes, swarm_role")
     out = {}
+    if value.get("swarm_role") is not None:
+        if value["swarm_role"] not in SWARM_ROLES:
+            raise bad_request("runtime.swarm_role must be worker, gang-member, leader or orchestrator")
+        out["swarm_role"] = value["swarm_role"]
     for key, limit in RUNTIME_TEXT.items():
         if value.get(key) is not None:
             if not isinstance(value[key], str) or len(value[key]) > limit:
@@ -551,7 +556,11 @@ def update_principal(conn, p: Principal, target_id: int, changes: dict, now: flo
             conn.execute("INSERT OR IGNORE INTO former_names (principal_id, name, until) VALUES (?, ?, ?)",
                          (target_id, t["display_name"], now))
     if "runtime" in changes:
-        updates["runtime"] = _valid_runtime(changes["runtime"])
+        runtime = changes["runtime"]
+        saved_role = json.loads(t["runtime"] or "{}").get("swarm_role")
+        if saved_role and (runtime is None or (isinstance(runtime, dict) and "swarm_role" not in runtime)):
+            runtime = {**(runtime or {}), "swarm_role": saved_role}
+        updates["runtime"] = _valid_runtime(runtime)
         updates["runtime_at"] = now
     if "role" in changes:
         roles = auth.HUMAN_ROLES if t["identity_type"] == "user" else auth.AGENT_ROLES
@@ -1207,6 +1216,8 @@ def join(conn, code, name, display_name, now: float) -> dict:
     if not isinstance(name, str) or not EXTERNAL_ID.match(name):
         raise bad_request("name must match " + EXTERNAL_ID.pattern)
     issuer = f"owner:{inviter['id']}"
+    swarm_worker = (row["identity_type"] == "agent" and row["role"] == "guest"
+                    and json.loads(inviter["runtime"] or "{}").get("swarm_role") == "orchestrator")
     existing = conn.execute("SELECT * FROM principals WHERE issuer = ? AND external_id = ?", (issuer, name)).fetchone()
     if existing is not None:
         # The same program starting again: same identity, fresh token (the old one stops working).
@@ -1224,6 +1235,9 @@ def join(conn, code, name, display_name, now: float) -> dict:
          row["can_create_channels"], row["id"])).lastrowid
     conn.execute("UPDATE invites SET uses = uses + 1 WHERE id = ?", (row["id"],))
     _join_channels(conn, row, pid, now)
+    if swarm_worker:
+        conn.execute("UPDATE principals SET runtime = ?, runtime_at = ? WHERE id = ?",
+                     (_valid_runtime({"swarm_role": "worker"}), now, pid))
     _, token = _new_credential(conn, pid, inviter["id"], now)
     audit(conn, pid, "join.agent", f"principal:{pid}", {"invite": row["id"], "role": row["role"]}, now)
     return {"token": token, "principal": principal_json(conn, _principal_row(conn, pid)), "created": True, "next": JOIN_NEXT}
@@ -1238,7 +1252,7 @@ JOIN_NEXT = ("Keep this token secret and send it as `Authorization: Bearer <toke
 MESSAGE_SELECT = """
 SELECT m.*, p.external_id AS s_external_id, p.identity_type AS s_identity_type,
        p.display_name AS s_display_name, p.role AS s_role, substr(av.sha256, 1, 12) AS s_avatar,
-       p.pattern_seed AS s_pattern
+       p.pattern_seed AS s_pattern, json_extract(p.runtime, '$.swarm_role') AS s_swarm_role
 FROM messages m JOIN principals p ON p.id = m.sender_id
 LEFT JOIN avatars av ON av.principal_id = m.sender_id
 """
@@ -1257,6 +1271,7 @@ def _message_json(row) -> dict:
             "avatar": row["s_avatar"],
             "pattern": row["s_pattern"],
             "role": row["s_role"],
+            **({"swarm_role": row["s_swarm_role"]} if row["s_swarm_role"] in SWARM_ROLES else {}),
         },
         "body": row["body"],
         **({"task_state": row["task_state"], "task": _task_fields(row)}
@@ -1727,20 +1742,23 @@ def _attach_thread_summaries(conn, messages: list[dict], viewer: Principal | Non
         people.setdefault(r[0], []).append(
             {"id": r[1], "external_id": r[2], "display_name": r[3], "identity_type": r[4], "avatar": r[6],
              "pattern": r[7], "role": r[8]})
-    for_me = _threads_for_me(conn, viewer, roots, messages) if viewer is not None else {}
+    unread = _thread_unread_stats(conn, viewer, messages) if viewer is not None else {}
     for m in messages:
         if m["id"] in counts:
             n, last = counts[m["id"]]
             m["replies"] = {"count": n, "last_at": last, "participants": people.get(m["id"], [])[:5],
-                            "for_me_unread": for_me.get(m["id"], 0)}
+                            **unread.get(m["id"], NO_UNREAD_REPLIES)}
 
 
-def _threads_for_me(conn, p: Principal, roots: list[int], messages: list[dict]) -> dict[int, int]:
-    """Per thread: replies for me (mentions, replies in a thread I am in, DMs) that I have not read in the thread."""
-    out: dict[int, int] = {}
+NO_UNREAD_REPLIES = {"unread": 0, "for_me_unread": 0, "first_unread_seq": None}
+
+
+def _thread_unread_stats(conn, p: Principal, roots: list[dict]) -> dict[int, dict]:
+    """Count unread replies and the subset eligible for Activity for each root."""
+    out = {}
     by_channel: dict[int, list[int]] = {}
-    for m in messages:
-        if m["id"] in roots:
+    for m in roots:
+        if m["thread_id"] is None:
             by_channel.setdefault(m["channel_id"], []).append(m["id"])
     for cid, ids in by_channel.items():
         ch = conn.execute("SELECT * FROM channels WHERE id = ?", (cid,)).fetchone()
@@ -1748,14 +1766,15 @@ def _threads_for_me(conn, p: Principal, roots: list[int], messages: list[dict]) 
         params = {"me": p.id, "floor": row[0] if row else 0, "has_row": 1 if row else 0, "baseline": _reads_baseline(conn, p),
                   "dm": 1 if ch["kind"] == "dm" and _is_channel_member(conn, cid, p.id) else 0}
         marks = ",".join(str(int(i)) for i in ids)
-        for tid, n in conn.execute(f"""
-                SELECT m.thread_id, COUNT(*) FROM messages m
+        for tid, count, first, for_me in conn.execute(f"""
+                SELECT m.thread_id, COUNT(*), MIN(m.seq), SUM(CASE WHEN {FOR_ME} THEN 1 ELSE 0 END)
+                FROM messages m
                 LEFT JOIN message_mentions mm ON mm.message_id = m.id AND mm.principal_id = :me
                 LEFT JOIN thread_reads tr ON tr.principal_id = :me AND tr.thread_id = m.thread_id
-                WHERE m.imported = 0 AND m.thread_id IN ({marks}) AND m.sender_id != :me AND {FOR_ME} AND {THREAD_UNREAD}
+                WHERE m.imported = 0 AND m.thread_id IN ({marks}) AND m.sender_id != :me AND {THREAD_UNREAD}
                   AND (:has_row = 1 OR m.created_at > :baseline)
                 GROUP BY m.thread_id""", params):
-            out[tid] = n
+            out[tid] = {"unread": count, "first_unread_seq": first, "for_me_unread": for_me}
     return out
 
 
@@ -2223,7 +2242,7 @@ def thread_subscription(conn, p: Principal, channel_id: int, thread_id: int) -> 
         raise not_found("no such thread in this channel")
     messages = [dict(root)]
     _attach_thread_subscriptions(conn, messages, p)
-    return messages[0]["subscription"] | {"for_me_unread": _threads_for_me(conn, p, [thread_id], messages).get(thread_id, 0)}
+    return messages[0]["subscription"] | _thread_unread_stats(conn, p, messages).get(thread_id, NO_UNREAD_REPLIES)
 
 
 def thread_subscriptions(conn, p: Principal, channel_id: int, root_ids: list[int]) -> dict:
@@ -2236,8 +2255,8 @@ def thread_subscriptions(conn, p: Principal, channel_id: int, root_ids: list[int
         f"SELECT id, channel_id, thread_id FROM messages WHERE channel_id = ? AND thread_id IS NULL AND id IN ({marks})",
         (channel_id,))]
     _attach_thread_subscriptions(conn, messages, p)
-    counts = _threads_for_me(conn, p, [m["id"] for m in messages], messages)
-    return {"subscriptions": [m["subscription"] | {"for_me_unread": counts.get(m["id"], 0)} for m in messages]}
+    counts = _thread_unread_stats(conn, p, messages)
+    return {"subscriptions": [m["subscription"] | counts.get(m["id"], NO_UNREAD_REPLIES) for m in messages]}
 
 
 def set_thread_subscription(conn, p: Principal, channel_id: int, thread_id: int, payload, now: float) -> dict:
@@ -2334,7 +2353,11 @@ def mark_thread_read(conn, p: Principal, channel_id: int, thread_id: int, seq, n
                     ON CONFLICT (principal_id, thread_id) DO UPDATE
                     SET last_read_seq = max(last_read_seq, excluded.last_read_seq), updated_at = excluded.updated_at""",
                  (p.id, thread_id, seq, now))
-    return unread_counts(conn, p, ch)
+    return unread_counts(conn, p, ch) | {
+        "thread": _thread_unread_stats(conn, p, [
+            {"id": thread_id, "thread_id": None, "channel_id": channel_id}
+        ]).get(thread_id, NO_UNREAD_REPLIES),
+    }
 
 
 def mark_read(conn, p: Principal, channel_id: int, seq, now: float) -> dict:

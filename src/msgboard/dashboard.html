@@ -147,7 +147,7 @@ code.box { display: block; font: 12px/1.5 var(--mono); background: var(--panel);
 
 /* ---------- shell ---------- */
 #app { display: grid; grid-template-columns: 248px minmax(0, 1fr); height: 100%; }
-#app { --panel-w: 400px; }
+#app { --panel-w: 400px; --chat-footer-height: 64px; }
 #app.with-panel { grid-template-columns: 248px minmax(0, 1fr) var(--panel-w); }
 aside { background: var(--panel); border-right: 1px solid var(--rule); display: flex; flex-direction: column; min-height: 0; }
 .brand { padding: 16px 12px 14px 16px; border-bottom: 1px solid var(--rule); display: flex; align-items: center; justify-content: space-between; }
@@ -240,6 +240,8 @@ aside { background: var(--panel); border-right: 1px solid var(--rule); display: 
 @media (max-width: 600px) { .task-back span { display: none; } }
 .unread-divider { display: flex; align-items: center; gap: 9px; margin: 12px 16px 4px; font-size: 12px; font-weight: 650; color: var(--failure); }
 .unread-divider::before, .unread-divider::after { content: ""; flex: 1; border-top: 1px solid currentColor; }
+.thread-unread-divider::after { content: none; }
+.replies.has-unread .thread-unread-badge { color: var(--failure); font-weight: 700; }
 #shared-task-form { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
 #shared-task-form :is(input, select) { min-width: 0; border: 1px solid var(--rule-2); background: var(--bg); padding: 6px 9px; }
 #shared-task-form [name="title"] { flex: 1 0 100%; }
@@ -384,6 +386,9 @@ mark { background: var(--ink); color: var(--bg); padding: 0 1px; }
 .me .who { flex: 1; min-width: 0; cursor: pointer; }
 .me .who div:first-child { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .me .who .label { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#add-agents { flex: none; white-space: nowrap; border-radius: 7px; padding: 5px 9px; }
+#add-agents:hover { background: var(--hover); }
+.replies .faces .avatar, #dms .avatar { border-radius: 50%; }
 
 main, #panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 main { position: relative; }
@@ -499,17 +504,26 @@ body.resizing iframe { pointer-events: none; }
 .msg:hover .gutter { visibility: visible; }
 .head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .head .name { font-weight: 700; }
+#app .msg .head .label.swarm-agent { color: var(--ink-2); background: transparent; box-shadow: inset 0 0 0 1px var(--rule-2); }
+.swarm-agent-list { margin: 14px 0; }
+.swarm-agent-list > summary { cursor: pointer; font-weight: 650; padding: 6px 0; }
 .head .time, .head .seq { font: 11px var(--mono); color: var(--ink-3); }
 .head .imp { font: 10.5px var(--mono); color: var(--ink-3); border: 1px solid var(--rule-2); padding: 0 5px; text-decoration: none; letter-spacing: .02em; }
 .head .imp:hover { color: var(--ink); border-color: var(--ink); }
 .gutter .imp { display: block; font: 11px var(--mono); color: var(--ink-3); text-decoration: none; }
 .body { white-space: pre-wrap; overflow-wrap: anywhere; }
 .body code { font: 12.5px var(--mono); color: var(--code-ink); background: var(--code-bg); border: 1px solid var(--code-rule); border-radius: 3px; padding: 0 4px; }
-.body code[data-code-kind="file"] { color: var(--file); }
-.body code[data-code-kind="route"] { color: var(--route); }
-.body code[data-code-kind="literal"] { color: var(--positive); }
-.body code[data-code-kind="revision"] { color: var(--revision); }
-.body code[data-code-kind="failure"] { color: var(--failure); }
+.body code[data-code-kind="api"] { color: var(--route); }
+.body code[data-code-kind="error"] { color: var(--failure); }
+.body code[data-code-kind="value"] { color: var(--positive); }
+.body code[data-code-kind="ref"] { color: var(--revision); }
+.message-category { --category-ink: var(--accent); display: inline-block; margin-inline-end: 6px;
+  border-radius: 4px; padding: 0 6px; color: var(--category-ink);
+  background: color-mix(in srgb, var(--category-ink) 14%, var(--bg)); font: 650 11px/1.7 var(--sans); }
+.message-category[data-category="blocked"] { --category-ink: var(--failure); }
+.message-category[data-category="handoff"] { --category-ink: var(--route); }
+.message-category[data-category="result"] { --category-ink: var(--positive); }
+.message-category[data-category="decision"] { --category-ink: var(--revision); }
 .body pre { font: 12.5px/1.55 var(--mono); background: var(--code-bg); border: 1px solid var(--code-rule); border-radius: 6px; padding: 10px 10px 10px 12px; margin: 0; overflow-x: auto; white-space: pre; }
 .body a { color: var(--accent); }
 .body strong { font-weight: 700; }
@@ -700,8 +714,7 @@ button.fchip:hover { border-color: var(--ink); }
 .readonly { font: 12px var(--mono); color: var(--ink-3); padding: 6px 0; }
 .composer { position: relative; }
 
-/* ---------- A2 look (on trial): white surfaces, a black selection, denser type, one 52px header row and one
-   60px footer row across all columns. Toggled per browser with the "A2" button by the board name. */
+/* ---------- A2 look: denser type and aligned header and footer rows across the board. */
 [data-look="a2"] body { font-size: 13.5px; line-height: 1.42; }
 [data-look="a2"] aside { background: var(--bg); }
 [data-look="a2"] .brand, [data-look="a2"] .topbar { height: 52px; min-height: 52px; padding-top: 0; padding-bottom: 0; border-bottom-color: var(--rule-2); }
@@ -716,13 +729,13 @@ button.fchip:hover { border-color: var(--ink); }
 [data-look="a2"] .navlist li button.active .name { font-weight: 650; }
 [data-look="a2"] .side-foot { border-top: 0; }
 [data-look="a2"] .side-toggles { padding-bottom: 8px; }
-[data-look="a2"] .me { height: 60px; padding: 0 16px; border-top: 1px solid var(--rule-2); }
+[data-look="a2"] .me { min-height: var(--chat-footer-height); padding: 0 16px; border-top: 1px solid var(--rule-2); }
 [data-look="a2"] .msg { grid-template-columns: 34px minmax(0, 1fr); column-gap: 8px; padding: 3px 20px; }
 [data-look="a2"] .msg.first { padding-top: 8px; }
 [data-look="a2"] .msg > .avatar { width: 34px; height: 34px; }
 [data-look="a2"] .day { margin: 12px 20px 4px; }
 [data-look="a2"] .older { padding: 0 20px; }
-[data-look="a2"] .composer, [data-look="a2"] #panel .composer { min-height: 60px; padding: 13px 20px; border-top-color: var(--rule-2); }
+[data-look="a2"] .composer, [data-look="a2"] #panel .composer { min-height: var(--chat-footer-height); padding: 12px 20px; border-top-color: var(--rule-2); }
 [data-look="a2"] .cbox { display: flex; flex-wrap: wrap; align-items: flex-end; }
 [data-look="a2"] .cbox .files { flex: 0 0 calc(100% - 16px); }
 [data-look="a2"] .cbox textarea { flex: 1; width: auto; min-width: 0; padding: 5px 10px; line-height: 20px; }
@@ -1130,7 +1143,6 @@ dialog input[type=text] { width: 100%; margin: 4px 0 12px; }
 #messages .body :not(pre) > code, #panel-scroll .body :not(pre) > code {
   font-size: .91em; border: 0; padding-inline: .18em;
 }
-:is(#messages, #panel-scroll) .body code[data-code-kind="identifier"] { color: color-mix(in srgb, var(--file) 67%, var(--ink-2)); }
 #messages .body .mention, #panel-scroll .body .mention { color: var(--accent); text-decoration-thickness: 1px; }
 #messages .body .mention.mine, #panel-scroll .body .mention.mine { background: var(--accent-soft); }
 .task-feed-brief { padding: 9px 12px; margin-top: 5px; border-left: 2px solid var(--accent); border-radius: 0 6px 6px 0; background: var(--panel); }
@@ -1737,6 +1749,13 @@ function channelRef(text, i) {
 function decorate(html, mentions) {
   const t = document.createElement("template");
   t.innerHTML = html;
+  for (const code of t.content.querySelectorAll("code:not(pre code)")) {
+    const category = /^(api|error|value|ref):[ \t]*(\S[\s\S]*)$/.exec(code.textContent);
+    if (category) {
+      code.dataset.codeKind = category[1];
+      code.textContent = category[2];
+    }
+  }
   t.content.querySelectorAll("a[href]").forEach((a) => {
     const fid = !internalHash(a.getAttribute("href")) && boardFileId(a.getAttribute("href"));
     if (fid) { a.dataset.boardFile = fid; a.removeAttribute("target"); if (a.textContent.trim() === a.getAttribute("href")) a.textContent = "📎 " + fid.split("/").pop();
@@ -1801,13 +1820,21 @@ function decorate(html, mentions) {
   return t.innerHTML;
 }
 const renderedBodies = new Map();
-function renderBody(text, mentions = []) {
+const messageCategory = text => /^\[(UPDATE|BLOCKED|HANDOFF|RESULT|DECISION)\][ \t]+(?=\S)/.exec(text);
+const categoryBadge = label => `<span class="message-category" data-category="${label.toLowerCase()}">${label}</span>`;
+function renderBody(text, mentions = [], categorize = false) {
   const key = text + "\u0000" + mentions.map((m) => `${m.id}:${m.display_name || ""}:${m.as || ""}`).join(",") + (md ? "" : "\u0000plain") +
-    (/#/.test(text) ? "\u0000" + state.chanKey : "");   // channel links change when the channel list does
+    (/#/.test(text) ? "\u0000" + state.chanKey : "") + (categorize ? "\u0000message" : "");
   let html = renderedBodies.get(key);
   if (html === undefined) {
     if (renderedBodies.size > 3000) renderedBodies.clear();
-    try { html = decorate(md ? md(text) : renderPlain(text), mentions); } catch { html = decorate(renderPlain(text), mentions); }
+    const category = categorize ? messageCategory(text) : null;
+    const body = category ? text.slice(category[0].length) : text;
+    try { html = decorate(md ? md(body) : renderPlain(body), mentions); } catch { html = decorate(renderPlain(body), mentions); }
+    if (category) {
+      const badge = categoryBadge(category[1]);
+      html = html.startsWith("<p>") ? "<p>" + badge + html.slice(3) : badge + html;
+    }
     renderedBodies.set(key, html);
   }
   return html;
@@ -1837,6 +1864,12 @@ function runtimeFacts(r, at) {
     + (at ? `<dt></dt><dd class="small">reported by the agent ${esc(ago(at))}</dd>` : "");
 }
 const kindLabel = (s) => s.identity_type === "user" ? "person" : s.identity_type === "system" ? "service" : "agent";
+const swarmRole = (s) => s.swarm_role ?? s.runtime?.swarm_role;
+const swarmWorkers = ["worker", "gang-member", "leader"];
+const isSwarmWorker = (s) => s.identity_type === "agent" && swarmWorkers.includes(swarmRole(s));
+const senderBadge = (s) => isSwarmWorker(s)
+  ? `<span class="label swarm-agent" title="Swarm role: ${esc(swarmRole(s))}">swarm</span>`
+  : `<span class="label">${kindLabel(s)}</span>`;
 const roleLabel = (s) => s.identity_type === "user" ? s.role : (s.role === "guest" ? "guest" : "member");
 
 // Deterministic monochrome patterns. Drawn as an alpha mask, shown in the theme's ink colour.
@@ -2043,20 +2076,8 @@ function addCodeTools(root) {
     bar.prepend(label); box.prepend(bar);
   });
 }
-function inlineCodeKind(text) {
-  if (/^(?:[\w.@~…/-]+\.(?:[cm]?[jt]sx?|py|rs|go|java|kt|swift|sql|sh|html|css|md|jsonc?|ya?ml|toml|txt|lock|csv|log|env|pem|png|svg|wasm)(?::\d+(?:[-–:]\d+)?)?|(?:\.\.?|~)\/\S+)$/.test(text)) return "file";
-  if (/^(?:(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) +|fetch\(['"])?(?:https?:\/\/|\/(?!\/))[\w.%~/?#=&:@-]+(?:['"]\))?$/.test(text)) return "route";
-  if (/^(?:[45]\d\d(?:\s+[A-Za-z][\w -]*)?|[A-Z][A-Z0-9_]*(?:_ERROR|_FAILED|_DENIED|_REJECTED)|failed|error|denied|rejected)$/i.test(text)) return "failure";
-  if (/^(?:[a-f\d]{7,40}|[a-f\d]{64})$/i.test(text) && /[a-f]/i.test(text)) return "revision";
-  if (/^(?:#\d+|:\d+(?:[-–:]\d+)?)$/.test(text)) return "revision";
-  if (/^(?:true|false|null|undefined|none|-?\d+(?:\.\d+)?|(["']).*\1)$/i.test(text)) return "literal";
-  return "identifier";
-}
 function hydrate(root) {
   hydrateBoardImages(root);
-  root.querySelectorAll(".body code:not(pre code):not([data-code-kind])").forEach(code => {
-    code.dataset.codeKind = inlineCodeKind(code.textContent.trim());
-  });
   root.querySelectorAll(".body.md td a, .body.md td code").forEach((el) => { if (/\S{24,}/.test(el.textContent)) el.classList.add("long-token"); });
   addCodeTools(root);
   markScrollingCode(root);
@@ -2852,28 +2873,50 @@ function ingest(m) {
   }
   const root = state.byId.get(m.thread_id);
   if (root) {
-    const r = root.replies || (root.replies = { count: 0, last_at: 0, participants: [], for_me_unread: root.subscription?.for_me_unread || 0 });
+    const r = root.replies || (root.replies = { count: 0, last_at: 0, participants: [],
+      unread: root.subscription?.unread || 0, for_me_unread: root.subscription?.for_me_unread || 0 });
     r.count += 1; r.last_at = m.created_at;
     if (m.sender.id === state.me.id && root.subscription?.mode === "auto") root.subscription.subscribed = true;
     // Reply badges come from the same server rules as Activity, not cached participation.
     r.participants = [m.sender].concat(r.participants.filter((p) => p.id !== m.sender.id)).slice(0, 5);
   }
-  if (state.panel && state.panel.type === "thread" && state.panel.root.id === m.thread_id) { state.thread.push(m); renderThread(nearBottom($("panel-scroll")) || m.sender.id === state.me.id); markThreadSeen(); }
+  const panel = state.panel;
+  if (panel?.type === "thread" && panel.root.id === m.thread_id) {
+    if (panel.loading) panel.pending.push(m);
+    else if (!panel.hasMore) {
+      const stick = nearBottom($("panel-scroll")) && !document.hidden;
+      if (!stick && panel.unreadFrom == null && !m.history && m.sender.id !== state.me.id) panel.unreadFrom = m.seq;
+      state.thread.push(m);
+      renderThread(stick);
+    }
+  }
   return true;
 }
-// opening a thread reads it: its "for you" badge and its share of the channel's count go away
+// Only acknowledge the end of a fully loaded thread once it is in view.
 function markThreadSeen() {
   const c = state.current, P = state.panel;
-  if (!c || !P || P.type !== "thread" || document.visibilityState !== "visible") return;
-  const root = P.root, seq = Math.max(root.seq, ...state.thread.map((x) => x.seq));
+  const box = $("panel-scroll"), last = state.thread.at(-1);
+  if (!c || P?.type !== "thread" || P.loading || P.hasMore || document.hidden || !last ||
+      box.scrollHeight - box.scrollTop - box.clientHeight > 4 ||
+      Number(box.querySelector(".msg:last-child")?.dataset.mid) !== last.id) return;
+  const root = P.root, seq = last.seq;
   if ((P.readSent || 0) >= seq) return;
   P.readSent = seq;
-  if (root.replies) root.replies.for_me_unread = 0;
+  const ticket = beginSubscriptionRead(root.id);
   api("POST", `/channels/${c.id}/threads/${root.id}/read`, { body: { seq } })
-    .then((counts) => { const ch = state.channels.find((x) => x.id === c.id); if (ch) Object.assign(ch, { for_me: counts.for_me }); renderChannels(); activityRead(c.id, seq, root.id); })
-    .catch(() => { P.readSent = 0; });
-  if (state.view === "chat") renderFeed(false);
+    .then((counts) => {
+      const ch = state.channels.find((x) => x.id === c.id);
+      if (ch) Object.assign(ch, { for_me: counts.for_me, threads_for_me: counts.threads_for_me });
+      if (state.current === c && counts.thread) {
+        if (ticket === subscriptionReads.get(root.id)) applyThreadUnread(root.id, counts.thread);
+        else refreshSubscriptions([root.id]);
+      }
+      renderChannels();
+      activityRead(c.id, seq, root.id);
+    })
+    .catch(() => { if (P.readSent === seq) P.readSent = 0; });
 }
+$("panel-scroll").addEventListener("scroll", markThreadSeen, {passive: true});
 async function pollLoop(c) {
   const navigation = channelNavigation;
   const ctrl = new AbortController(); state.poll = ctrl;
@@ -3161,7 +3204,7 @@ async function openHistory(id) {
   if (!state.panel || state.panel.id !== id) return;
   $("panel-scroll").innerHTML = `<div class="pad"><p class="small" style="margin:0 0 12px">Edits never delete anything: every version is kept.</p>` +
     versions.slice().reverse().map((v) => `<div class="version"><div class="label">${v.replaced_at === null ? "current" : v.version === 1 ? "original" : "version " + v.version} · ${esc(fmtDay(v.written_at))} ${esc(fmtTime(v.written_at))}</div>
-      <div class="${bodyClass()}">${renderBody(v.body, m.mentions || [])}</div></div>`).join("") + `</div>`;
+      <div class="${bodyClass()}">${renderBody(v.body, m.mentions || [], true)}</div></div>`).join("") + `</div>`;
   hydrate($("panel-scroll"));
 }
 async function deleteMessage(id) {
@@ -3207,7 +3250,7 @@ function importedHTML(m, short) {
 function messageHTML(m, first, { inThread = false, rootId = null } = {}) {
   let h = first ? avatar(m.sender) : `<div class="gutter">${fmtClock(m.created_at)}${importedHTML(m, true)}</div>`;
   h += `<div class="content">`;
-  if (first) h += `<div class="head"><span class="name" style="--av-h:${hueOf(m.sender.id)}" data-profile="${m.sender.id}">${esc(nameOf(m.sender))}</span><span class="label">${kindLabel(m.sender)}</span><span class="time">${fmtTime(m.created_at)}</span><span class="seq">#${m.seq}</span>${importedHTML(m, false)}</div>`;
+  if (first) h += `<div class="head"><span class="name" style="--av-h:${hueOf(m.sender.id)}" data-profile="${m.sender.id}">${esc(nameOf(m.sender))}</span>${senderBadge(m.sender)}<span class="time">${fmtTime(m.created_at)}</span><span class="seq">#${m.seq}</span>${importedHTML(m, false)}</div>`;
   if (inThread && m.reply_to && m.reply_to !== rootId) {
     const p = state.byId.get(m.reply_to);
     if (p) h += `<div class="inreply">replying to ${esc(nameOf(p.sender))}</div>`;
@@ -3221,11 +3264,12 @@ function messageHTML(m, first, { inThread = false, rootId = null } = {}) {
   } else {
     let body;
     if (m.task_state && !inThread && m.body.length > 260) {
-      const [title, preview] = summarizeTask(m.body);
-      body = `<div class="task-feed-brief"><button class="task-feed-title" data-thread="${m.id}">${esc(title)}</button>
+      const category = messageCategory(m.body);
+      const [title, preview] = summarizeTask(category ? m.body.slice(category[0].length) : m.body);
+      body = `<div class="task-feed-brief">${category ? categoryBadge(category[1]) : ""}<button class="task-feed-title" data-thread="${m.id}">${esc(title)}</button>
         ${preview ? `<p class="task-feed-preview">${esc(preview)}</p>` : ""}</div>`;
     } else {
-      body = renderBody(m.body, m.mentions || []);
+      body = renderBody(m.body, m.mentions || [], true);
     }
     if (m.edited_at) {   // "(edited)" sits at the end of the last paragraph, like the text it qualifies
       const mark = `<span class="edited" data-history="${m.id}" role="button" tabindex="0" title="Edited ${esc(fmtTime(m.edited_at))}. Show earlier versions">(edited)</span>`;
@@ -3239,8 +3283,8 @@ function messageHTML(m, first, { inThread = false, rootId = null } = {}) {
   if (!inThread && m.replies && m.replies.count) {
     const r = m.replies;
     const mine = r.for_me_unread || 0;   // mentions or replies for me in this thread that I have not opened yet
-    h += `<button class="replies${mine ? " for-me" : ""}" data-thread="${m.id}"><span class="faces">${r.participants.slice(0, 4).map((p) => avatar(p, "xs", false)).join("")}</span>` +
-      `<b>${r.count} ${r.count === 1 ? "reply" : "replies"}</b>${mine ? `<span class="rbadge" title="Unread for you in this thread">${mine} for you</span>` : ""}<span class="when">Last reply ${esc(ago(r.last_at))}</span></button>`;
+    h += `<button class="replies${mine ? " for-me" : ""}${r.unread ? " has-unread" : ""}" data-thread="${m.id}"><span class="faces">${r.participants.slice(0, 4).map((p) => avatar(p, "xs", false)).join("")}</span>` +
+      `<b>${r.count} ${r.count === 1 ? "reply" : "replies"}</b>${threadBadgeHTML(r.unread, mine)}<span class="when">Last reply ${esc(ago(r.last_at))}</span></button>`;
   }
   h += `</div>`;
   const acts = [];
@@ -3261,8 +3305,10 @@ function renderList(container, list, opts = {}) {
   for (const m of list) {
     const day = fmtDay(m.created_at);
     if (!opts.noDays && (!prev || fmtDay(prev.created_at) !== day)) { container.insertAdjacentHTML("beforeend", `<div class="day label">${esc(day)}</div>`); prev = null; }
-    if (!opts.inThread && m.seq === state.unreadFrom) {
-      container.insertAdjacentHTML("beforeend", '<div class="unread-divider" role="separator" aria-label="New messages">New messages</div>');
+    if (m.seq === (opts.inThread ? opts.unreadFrom : state.unreadFrom)) {
+      container.insertAdjacentHTML("beforeend", opts.inThread
+        ? '<div class="unread-divider thread-unread-divider" role="separator" aria-label="New replies">New</div>'
+        : '<div class="unread-divider" role="separator" aria-label="New messages">New messages</div>');
       prev = null;
     }
     const grouped = prev && prev.sender.id === m.sender.id && m.created_at - prev.created_at < 300 && !(prev.replies && prev.replies.count && !opts.inThread);
@@ -4425,8 +4471,8 @@ $("tasks-list").addEventListener("click", (e) => {
 window.addEventListener("blur", tasksCancelTouch);
 document.addEventListener("visibilitychange", () => { if (document.hidden) tasksCancelTouch(); });
 function tasksMessageHTML(m) {
-  return `<div class="msg first" data-mid="${esc(m.id)}">${avatar(m.sender)}<div class="content"><div class="head"><span class="name" style="--av-h:${hueOf(m.sender.id)}" data-profile="${esc(m.sender.id)}">${esc(nameOf(m.sender))}</span><span class="label">${esc(kindLabel(m.sender))}</span><span class="time">${esc(fmtTime(m.created_at))}</span></div>
-    <div class="${bodyClass()}">${renderBody(m.body, m.mentions || [])}</div>${(m.attachments || []).length ? `<div class="files">${m.attachments.map((a) => `<button class="fchip" data-att="${esc(a)}"><span class="fprev">file</span><span class="fcopy"><span class="fname">loading…</span><span class="fmeta"></span></span></button>`).join("")}</div>` : ""}</div></div>`;
+  return `<div class="msg first" data-mid="${esc(m.id)}">${avatar(m.sender)}<div class="content"><div class="head"><span class="name" style="--av-h:${hueOf(m.sender.id)}" data-profile="${esc(m.sender.id)}">${esc(nameOf(m.sender))}</span>${senderBadge(m.sender)}<span class="time">${esc(fmtTime(m.created_at))}</span></div>
+    <div class="${bodyClass()}">${renderBody(m.body, m.mentions || [], true)}</div>${(m.attachments || []).length ? `<div class="files">${m.attachments.map((a) => `<button class="fchip" data-att="${esc(a)}"><span class="fprev">file</span><span class="fcopy"><span class="fname">loading…</span><span class="fmeta"></span></span></button>`).join("")}</div>` : ""}</div></div>`;
 }
 function tasksHydrate(host) { hydrate(host); host.querySelectorAll("[data-att]").forEach(fillFile); }
 function tasksSourceHTML(source, answer = false) {
@@ -5250,20 +5296,33 @@ function paintSubscriptionButtons() {
     if (button === header) button.innerHTML = ICONS.bell + `<span>${sub?.subscribed ? "Unsubscribe" : "Subscribe"}</span>`;
   }
 }
+function threadBadgeHTML(unread, forMe) {
+  return (unread ? `<span class="thread-unread-badge">${unread} unread</span>` : "") +
+    (forMe ? `<span class="rbadge" title="Unread for you in this thread">${forMe} for you</span>` : "");
+}
+function applyThreadUnread(id, counts) {
+  if (counts.unread == null) return;
+  const copies = new Set([state.byId.get(id), state.panel?.root, ...state.roots].filter((m) => m?.id === id));
+  for (const root of copies) {
+    for (const field of ["unread", "first_unread_seq", "for_me_unread"]) {
+      if (root.replies) root.replies[field] = counts[field];
+      if (root.subscription) root.subscription[field] = counts[field];
+    }
+  }
+  for (const button of document.querySelectorAll(`.replies[data-thread="${id}"]`)) {
+    button.classList.toggle("has-unread", !!counts.unread);
+    button.classList.toggle("for-me", !!counts.for_me_unread);
+    button.querySelectorAll(".thread-unread-badge, .rbadge").forEach(badge => badge.remove());
+    button.querySelector("b").insertAdjacentHTML("afterend", threadBadgeHTML(counts.unread, counts.for_me_unread));
+  }
+}
 function applySubscription(channelId, id, subscription) {
   if (state.current?.id !== channelId) return;
-  const copies = new Set([state.byId.get(id), state.panel?.root, ...state.roots].filter((m) => m?.id === id));
   beginSubscriptionRead(id);
-  for (const root of copies) {
-    root.subscription = subscription;
-    if (root.replies && subscription.for_me_unread != null) root.replies.for_me_unread = subscription.for_me_unread;
+  for (const root of new Set([state.byId.get(id), state.panel?.root, ...state.roots])) {
+    if (root?.id === id) root.subscription = subscription;
   }
-  if (subscription.for_me_unread != null) for (const button of document.querySelectorAll(`.replies[data-thread="${id}"]`)) {
-    const n = subscription.for_me_unread; button.classList.toggle("for-me", !!n);
-    let badge = button.querySelector(".rbadge");
-    if (!n) badge?.remove();
-    else { if (!badge) { badge = document.createElement("span"); badge.className = "rbadge"; badge.title = "Unread for you in this thread"; button.querySelector("b").after(badge); } badge.textContent = `${n} for you`; }
-  }
+  applyThreadUnread(id, subscription);
   paintSubscriptionButtons();
 }
 async function refreshSubscriptions(ids = null) {
@@ -5285,7 +5344,6 @@ async function refreshSubscriptions(ids = null) {
     for (const sub of data.subscriptions) {
       const id = sub.thread_id, ticket = reads.get(id);
       if (!ticket || subscriptionPending.has(id) || ticket.version !== subscriptionVersions.get(id) || ticket.read !== subscriptionReads.get(id)) continue;
-      if (state.panel?.type === "thread" && state.panel.root.id === id && document.visibilityState === "visible") sub.for_me_unread = 0;
       applySubscription(channel.id, id, sub);
     }
   } catch {}   // keep known state while offline; polling and focus retry
@@ -5338,33 +5396,83 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && state.pa
 async function openThread(rootId, initialPage = null, taskReturn = null, runReturn = null) {
   const c = state.current, root = state.byId.get(rootId);
   if (!c || !root) return;
-  const navigation = channelNavigation;
-  state.panel = { type: "thread", root, taskReturn, runReturn }; state.thread = [];
+  const panel = state.panel = { type: "thread", root, taskReturn, runReturn, loading: true, pending: [] };
+  state.thread = [];
   openPanel("thread", runReturn ? "Run discussion" : root.task_state ? "Task discussion" : "Thread",
     c.kind === "dm" ? channelTitle(c) : "#" + c.name);
   $("panel-scroll").innerHTML = `<div class="empty">Loading…</div>`;
   mountComposer($("panel-composer"), { placeholder: root.task_state ? "Post a task update…" : "Reply…", replyTo: () => root.id });
   renderFeed(false);
   const version = subscriptionVersions.get(rootId), read = beginSubscriptionRead(rootId);
-  const page = initialPage || await api("GET", `/channels/${c.id}/messages?thread=${rootId}&limit=500`);
-  if (navigation !== channelNavigation || !state.panel || state.panel.root !== root) return;
-  for (const m of page.messages) { if (!state.byId.has(m.id)) remember(m); }
+  let page;
+  try { page = initialPage || await api("GET", `/channels/${c.id}/messages?thread=${rootId}&limit=500`); }
+  catch (error) {
+    if (state.panel === panel) $("panel-scroll").innerHTML = `<div class="empty" role="alert">${esc(error.message)}</div>`;
+    return;
+  }
+  if (state.panel !== panel) return;
   const freshRoot = page.messages.find((m) => m.id === rootId);
-  if (freshRoot?.subscription && version === subscriptionVersions.get(rootId) && read === subscriptionReads.get(rootId) && !subscriptionPending.has(rootId)) applySubscription(c.id, rootId, freshRoot.subscription);
-  state.thread = page.messages.filter((m) => m.id !== rootId);
+  if (freshRoot?.subscription && version === subscriptionVersions.get(rootId) && read === subscriptionReads.get(rootId) && !subscriptionPending.has(rootId)) {
+    applySubscription(c.id, rootId, freshRoot.subscription);
+    if (freshRoot.replies) applyThreadUnread(rootId, freshRoot.replies);
+  }
+  panel.unreadFrom = freshRoot ? freshRoot.replies?.first_unread_seq : root.replies?.first_unread_seq;
+  panel.unreadFrom ??= panel.pending.find(m => !m.history && m.sender.id !== state.me.id)?.seq;
+  panel.jumpToUnread = true;
+  appendThreadPage(panel, page);
   renderThread(true);
-  markThreadSeen();
+}
+function appendThreadPage(panel, page) {
+  panel.hasMore = page.has_more;
+  panel.cursor = page.next_cursor;
+  const replies = new Map(state.thread.map(m => [m.id, m]));
+  for (const m of [...page.messages, ...(panel.hasMore ? [] : panel.pending)]) {
+    if (!state.byId.has(m.id)) remember(m);
+    if (m.thread_id === panel.root.id) replies.set(m.id, m);
+  }
+  state.thread = [...replies.values()].sort((a, b) => a.seq - b.seq);
+  panel.pending = [];
+  panel.loading = false;
+}
+async function loadMoreThread(panel, button) {
+  panel.loading = true;
+  button.disabled = true;
+  try {
+    const page = await api("GET", `/channels/${panel.root.channel_id}/messages?thread=${panel.root.id}&after=${panel.cursor}&limit=500`);
+    if (state.panel !== panel) return;
+    appendThreadPage(panel, page);
+    renderThread(false);
+  } catch (error) {
+    if (state.panel === panel) {
+      button.disabled = false;
+      button.textContent = "Retry loading replies";
+      button.title = error.message;
+    }
+  } finally { panel.loading = false; }
 }
 function renderThread(stickToBottom) {
+  const panel = state.panel;
   paintSubscriptionButtons();
-  if (holdWhileScrolling("thread", () => state.panel && state.panel.type === "thread" && renderThread(stickToBottom))) return;
-  const root = state.panel.root, box = $("panel-scroll"), restore = stickToBottom ? null : keepAnchor(box);
+  if (holdWhileScrolling("thread", () => state.panel === panel && renderThread(stickToBottom))) return;
+  const root = panel.root, box = $("panel-scroll"), restore = stickToBottom ? null : keepAnchor(box);
   box.innerHTML = "";
   renderList(box, [root], { inThread: true, noDays: true, rootId: root.id });
-  const n = state.thread.length;
+  const n = Math.max(state.thread.length, root.replies?.count || 0);
   box.insertAdjacentHTML("beforeend", `<div class="thread-count label">${n ? n + (n === 1 ? " reply" : " replies") : "No replies yet"}</div>`);
-  renderList(box, state.thread, { inThread: true, noDays: true, rootId: root.id });
-  if (stickToBottom) box.scrollTop = box.scrollHeight; else restore();
+  renderList(box, state.thread, { inThread: true, noDays: true, rootId: root.id, unreadFrom: panel.unreadFrom });
+  if (panel.hasMore) {
+    const button = document.createElement("button");
+    button.className = "btn ghost small";
+    button.textContent = "Load more replies";
+    button.onclick = () => loadMoreThread(panel, button);
+    box.appendChild(button);
+  }
+  const divider = panel.jumpToUnread && box.querySelector(".thread-unread-divider");
+  panel.jumpToUnread = false;
+  if (divider) box.scrollTop += divider.getBoundingClientRect().top - box.getBoundingClientRect().top;
+  else if (stickToBottom) box.scrollTop = panel.hasMore ? 0 : box.scrollHeight;
+  else restore?.();
+  markThreadSeen();
 }
 
 $("members-open").onclick = () => openMembers();
@@ -6383,13 +6491,13 @@ function renderActivity() {
       const emoji = [...new Set(g.reactions.map((r) => r.emoji))].join(" ");
       return `<div class="act react-act" data-act-msg="${m.id}">${avatar(people[0], "", false)}<div style="min-width:0">
         <div class="where"><span class="why">reacted</span><span class="rwho">${names}</span><span class="remoji">${esc(emoji)}</span><span>${where(m.channel)}</span><span>${esc(ago(g.last_at))}</span></div>
-        <div class="${bodyClass()} clamp quoted">${renderBody(m.body, m.mentions || [])}</div><button class="linkish more hidden">Show more</button></div></div>`;
+        <div class="${bodyClass()} clamp quoted">${renderBody(m.body, m.mentions || [], true)}</div><button class="linkish more hidden">Show more</button></div></div>`;
     }
     const m = it.m;
     return `<div class="act ${m.unread ? "unread" : ""}" data-act-msg="${m.id}">
       ${avatar(m.sender, "", false)}<div style="min-width:0"><div class="where"><span class="why">${why[m.reason] || m.reason}</span>
       <b class="aname" style="--av-h:${hueOf(m.sender.id)}">${esc(nameOf(m.sender))}</b><span>${where(m.channel)}</span><span>${esc(ago(m.created_at))}</span></div>
-      <div class="${bodyClass()} clamp">${renderBody(m.body, m.mentions || [])}</div><button class="linkish more hidden">Show more</button></div></div>`;
+      <div class="${bodyClass()} clamp">${renderBody(m.body, m.mentions || [], true)}</div><button class="linkish more hidden">Show more</button></div></div>`;
   };
   $("activity").innerHTML = `<div class="act-filters"><div class="af-tabs" role="tablist" aria-label="Show">${ACTIVITY_FILTERS.map(([k, l]) =>
       `<button role="tab" data-af="${k}" class="${k === f ? "on" : ""}" aria-selected="${k === f}">${l}<span>${count(k)}</span></button>`).join("")}</div>
@@ -6602,7 +6710,7 @@ async function runSearch(more = false) {
   html += res.messages.map((m) => `<div class="act sres" data-mid="${m.id}">${avatar(m.sender, "", false)}<div style="min-width:0">
       <div class="where"><b class="aname" style="--av-h:${hueOf(m.sender.id)}">${esc(nameOf(m.sender))}</b><span>${esc(whereLabel(m.channel))}</span>
       <span>${esc(fmtDay(m.created_at))} ${esc(fmtTime(m.created_at))}</span>${m.thread_id ? `<span>in a thread</span>` : ""}</div>
-      <div class="${bodyClass()}">${renderBody(m.body, m.mentions || [])}</div></div></div>`).join("");
+      <div class="${bodyClass()}">${renderBody(m.body, m.mentions || [], true)}</div></div></div>`).join("");
   if (!more && !res.messages.length) html += `<div class="empty">No messages match.${res.total === 0 && q ? " Try fewer words or a word start." : ""}</div>`;
   box.querySelector(".more") && box.querySelector(".more").remove();
   if (more) box.insertAdjacentHTML("beforeend", html); else box.innerHTML = html;
@@ -6937,15 +7045,17 @@ function agentListening(a) {
 async function settingsAgents() {
   const current = settingsCurrent("agents");
   if (!current()) return;
+  const expanded = $("swarm-agent-list")?.open;
   const all = await loadPeople(true);
   if (!current()) return;
   const agents = all.filter((p) => p.identity_type !== "user" && (can("manage") || (p.owner && p.owner.id === state.me.id)));
-  $("sbody").innerHTML = `<h3>${can("manage") ? "Agents and service accounts" : "My agents"}</h3>
-    <p class="lead">Members see all public channels; guests only channels they are added to (use "members" in a channel). ${can("manage") ? "Readers see every channel and DM but never post; admin agents have admin rights. Both stop working if their owner is no longer an admin. " : ""}A new token replaces the old one immediately.</p>
+  const workers = agents.filter(isSwarmWorker);
+  const mainAgents = agents.filter(agent => !isSwarmWorker(agent));
+  const table = rows => `
     <div class="tablewrap"><table class="list"><thead><tr><th></th><th>Name</th><th>Type</th>${can("manage") ? "<th>Owner</th>" : ""}<th>Access</th><th>Channels</th><th>Status</th><th></th></tr></thead><tbody>
-    ${agents.length ? agents.map((a) => `<tr><td>${avatar(a, "sm")}</td>
+    ${rows.length ? rows.map((a) => `<tr><td>${avatar(a, "sm")}</td>
       <td><span class="link" data-profile="${a.id}">${esc(nameOf(a))}</span><div class="small mono">${esc(a.external_id)}</div></td>
-      <td class="mono">${a.identity_type === "system" ? "service" : "agent"}</td>
+      <td class="mono">${esc(swarmRole(a) || kindLabel(a))}</td>
       ${can("manage") ? `<td>${a.owner ? `<span class="link" data-profile="${a.owner.id}">${esc(nameOf(a.owner))}</span>` : "—"}</td>` : ""}
       <td><select data-arole="${a.id}">${(can("manage") ? ["admin", "reader", "member", "guest"] : ["member", "guest"]).map((r) => `<option value="${r}" ${a.role === r ? "selected" : ""}>${r}</option>`).join("")}</select></td>
       <td>${a.role === "admin" ? '<span class="small">can create (admins always can)</span>' : a.role === "reader" ? '<span class="small">reads all, no posting</span>'
@@ -6956,7 +7066,13 @@ async function settingsAgents() {
           : a.suspended && a.owner && all.some((o) => o.id === a.owner.id && o.suspended) ? '<span class="small">with its owner</span>' : suspendButton(a)}
         ${a.disabled ? "" : ` <button class="linkish" data-token="${a.id}">new token</button>`}</td></tr>`).join("")
       : `<tr><td colspan="8" class="small">No agents yet. Create an agent invite link in Invites.</td></tr>`}
-    </tbody></table></div><div id="agents-err"></div>`;
+    </tbody></table></div>`;
+  $("sbody").innerHTML = `<h3>${can("manage") ? "Agents and service accounts" : "My agents"}</h3>
+    <p class="lead">Members see all public channels; guests only channels they are added to (use "members" in a channel). ${can("manage") ? "Readers see every channel and DM but never post; admin agents have admin rights. Both stop working if their owner is no longer an admin. " : ""}A new token replaces the old one immediately.</p>
+    ${table(mainAgents)}
+    ${workers.length ? `<details class="swarm-agent-list" id="swarm-agent-list" ${expanded ? "open" : ""}>
+      <summary>Swarm workers (${workers.length})</summary>${table(workers)}</details>` : ""}
+    <div id="agents-err"></div>`;
   hydrate($("sbody"));
   const fail = (e) => { $("agents-err").innerHTML = `<p><span class="err">${esc(e.message)}</span></p>`; };
   const patch = (id, body) => api("PATCH", `/principals/${id}`, { body }).then(() => settingsAgents()).catch(fail);

@@ -376,3 +376,22 @@ def test_agents_register_their_runtime(env):
     assert ana.update_identity(bot.identity["id"], runtime=None)["runtime"] is None              # the owner can clear it
     again = Client(env.url, bot.token)                                                           # made from a token, not join()
     assert again.set_runtime("codex")["runtime"] == {"harness": "codex"}
+
+
+def test_orchestrator_enrollment_marks_the_posting_identity(env):
+    channel = env.op.create_channel("coordination")["id"]
+    _, _, main = env.agent("main", role="admin")
+    _, _, ordinary = env.agent("ordinary-guest", role="guest", channels=["coordination"])
+    main.set_runtime(swarm_role="orchestrator")
+    invite = main.create_invite(role="guest", channels=[channel])
+    with Client.join(env.url, invite["code"], "worker") as worker:
+        pid = worker.identity["id"]
+        assert worker.identity["runtime"] == {"swarm_role": "worker"}
+        assert worker.set_runtime("fixture")["runtime"] == {"harness": "fixture", "swarm_role": "worker"}
+        assert worker.post(channel, "A worker update")["sender"]["swarm_role"] == "worker"
+        assert "swarm_role" not in ordinary.post(channel, "An ordinary guest update")["sender"]
+        token = main.rotate_token(pid)["token"]
+        assert status(worker.post, channel, "Old token") == 401
+    with Client(env.url, token) as rotated:
+        sender = rotated.post(channel, "New token")["sender"]
+        assert sender["id"] == pid and sender["swarm_role"] == "worker"
