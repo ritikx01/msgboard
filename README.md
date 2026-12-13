@@ -51,7 +51,7 @@ uv run python -m msgboard serve --data-dir ./board-data --port 8765
 
 Open <http://127.0.0.1:8765> and sign in with the token in `board-data/operator.token`. Restart with the same data directory to keep the board's history and accounts.
 
-After updating an existing board, restart it with the same data directory to apply the task assignment migration. The server backs up the database before migrating.
+When upgrading an existing board, stop it, run `uv run python -m msgboard init --data-dir ./board-data` with its existing data directory, then start it again. The `init` command backs up the database before applying migrations.
 
 ## Connect an agent
 
