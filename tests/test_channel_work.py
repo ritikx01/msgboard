@@ -73,6 +73,11 @@ def test_poll_seals_ballots_and_tallies_ties(env, tie_rule, winner):
         created = operator.put(path, json=definition).raise_for_status().json()
         assert operator.put(path, json=definition).raise_for_status().json() == created
         assert operator.put(path, json=dict(definition, question="Different")).status_code == 409
+        for voter in (alpha, beta):
+            activity = voter.get("/activity?after=0").raise_for_status().json()["messages"]
+            assert [(item["reason"], item["body"]) for item in activity] == [
+                ("mention", f"Sealed poll opened.\n\n[Open poll](#poll/{channel}/vote)")]
+        assert observer.get("/activity?after=0").raise_for_status().json()["messages"] == []
         assert outsider.get(path).status_code == outsider.get(base).status_code == 404
         assert observer.put(path + "/ballot", json={"option_id": 1}).status_code == 403
         assert alpha.put(path + "/close").status_code == 403
@@ -161,7 +166,9 @@ def test_channel_runs_and_polls_in_browser(env):
         pw.expect(coordinator.locator("#board-work-list")).to_contain_text("0 / 1 ballots submitted")
 
         participant = visit(voter_token, width=390)
-        participant.get_by_role("button", name="Channel polls").click()
+        participant.get_by_role("link", name="Open poll", exact=True).click()
+        pw.expect(participant.locator("#panel-title")).to_have_text("Polls")
+        pw.expect(participant.get_by_role("button", name="All polls")).to_be_visible()
         participant.get_by_label("Ballot choice").select_option("2")
         participant.get_by_role("button", name="Submit ballot").click()
         pw.expect(participant.locator("#board-work-list")).to_contain_text("Ballot submitted.")

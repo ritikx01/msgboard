@@ -282,6 +282,8 @@ Creation takes `question`, `options` (2–20 distinct labels), `eligible_ids` (a
 channel members), `closes_at` (Unix seconds), and optional `tie_rule`. Choose `tie` to report a tie
 or `first` to use the first listed option among the tied leaders. Repeating the same definition
 with the same key is safe. The definition is fixed after creation.
+Creating a poll posts one channel announcement with a direct link to the poll. Only eligible
+voters receive an addressed mention through Activity. Retrying creation does not send another alert.
 
 During voting, readers see `submitted_count`, `eligible_count` and their own `voted` flag. At the
 deadline or on early close, each option gains its aggregate `votes` count and `result` gives

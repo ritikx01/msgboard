@@ -207,11 +207,22 @@ aside { background: var(--panel); border-right: 1px solid var(--rule); display: 
 .board-work-status[data-status="running"] { color: var(--accent); }
 .board-work-head, .board-work-actions { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .board-work-pager { display: flex; gap: 8px; margin-top: 14px; }
-#create-channel-poll { margin-bottom: 8px; }
-#create-channel-poll form { display: grid; gap: 8px; margin-top: 8px; }
-#create-channel-poll form > label { display: grid; gap: 4px; }
+#create-channel-poll { margin-bottom: 12px; }
+#create-channel-poll form { display: grid; gap: 8px; margin-top: 10px; }
+#create-channel-poll form > label { display: flex; flex-direction: column; gap: 3px; color: var(--ink-3); font-size: 12px; }
+#create-channel-poll :is(input:not([type=checkbox]), textarea, select), .poll-ballot select {
+  min-width: 0; max-width: 100%; border: 1px solid var(--rule-2); background: var(--bg); padding: 6px 9px;
+}
+#create-channel-poll fieldset { min-width: 0; margin: 0; border: 1px solid var(--rule); }
+#create-channel-poll legend { color: var(--ink-2); font-size: 12px; }
 #create-channel-poll form > button { justify-self: start; }
 #poll-eligible { display: grid; gap: 4px; max-height: 190px; overflow: auto; }
+.poll-card { overflow-wrap: anywhere; }
+.poll-card h3 { margin: 0; font: 650 14px/1.5 var(--sans); }
+.poll-card .shared-task-meta, .poll-card .shared-task-actions { margin-left: 0; }
+.poll-card .shared-task-actions { margin-top: 8px; }
+.poll-options { list-style: none; margin: 8px 0 0; padding: 0; }
+.poll-options li { display: flex; justify-content: space-between; gap: 8px; max-width: 340px; padding: 4px 0; border-bottom: 1px solid var(--rule); }
 #board-work-error { margin: 6px 0; color: var(--warn, var(--ink)); }
 .shared-task-card { border-bottom: 1px solid var(--rule); padding: 12px 0; }
 .shared-task-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; }
@@ -2279,7 +2290,7 @@ async function boot() {
   if (location.hash === "#activity") return openActivity();
   if (/^#(?:tasks|queue)(?:\/[^/]+)?$/.test(location.hash) && state.me.identity_type === "user") return openTasks(location.hash.split("/")[1] || null);
   if (location.hash === "#analytics" && canAnalytics()) return openAnalytics();
-  if (/^#(msg|file)\//.test(location.hash)) {   // a shared link: open a channel first, then the message or file
+  if (/^#(msg|file|poll)\//.test(location.hash)) {
     const first = state.channels.find((c) => c.name === store.get("channel")) || state.channels.find((c) => c.kind !== "dm") || state.channels[0];
     const target = location.hash;
     if (first && target.startsWith("#file/")) await openChannel(first.id);
@@ -5365,7 +5376,8 @@ function internalHash(href) {
   let u; try { u = new URL(href, location.href); } catch { return null; }
   if (u.origin !== location.origin || u.pathname !== location.pathname || !u.hash) return null;
   const h = decodeURIComponent(u.hash.slice(1)).replace(/^queue(?=\/|$)/, "tasks"); // pre-release links
-  return /^(msg|file|tasks)\/[\w-]+$/.test(h) || /^(settings|activity|search|analytics|tasks)$/.test(h) || state.chanIndex.has(h.toLowerCase()) ? h : null;
+  return /^(msg|file|tasks)\/[\w-]+$/.test(h) || /^poll\/\d+\/[\w.-]+$/.test(h) ||
+    /^(settings|activity|search|analytics|tasks)$/.test(h) || state.chanIndex.has(h.toLowerCase()) ? h : null;
 }
 async function routeHash(h) {
   h = decodeURIComponent((h || "").replace(/^#/, ""));
@@ -5378,6 +5390,15 @@ async function routeHash(h) {
     return true;
   }
   if ((m = /^file\/([\w-]+)$/.exec(h))) { openViewer([m[1]], 0); return true; }
+  if ((m = /^poll\/(\d+)\/([\w.-]+)$/.exec(h))) {
+    const channel = state.channels.find(c => c.id === Number(m[1]) && c.kind !== "dm");
+    if (!channel) alert("This poll is not available to you.");
+    else {
+      if (state.current !== channel || state.view !== "chat") await openChannel(channel.id);
+      if (state.current?.id === channel.id && state.view === "chat") openChannelWork("polls", 0, m[2]);
+    }
+    return true;
+  }
   if (h === "settings") { openSettings(); return true; }
   if (h === "activity") { openActivity(); return true; }
   if (h === "tasks" || (m = /^tasks\/([\w-]+)$/.exec(h))) { openTasks(m ? m[1] : null); return true; }
@@ -5650,26 +5671,29 @@ function channelPollCard(poll) {
   const label = id => options.find(option => option.id === id)?.label;
   const outcome = result?.winner_id ? `Winner: ${label(result.winner_id)}`
     : result?.leaders.length ? `Tie: ${result.leaders.map(label).join(", ")}` : "No ballots";
-  return `<article class="board-work-card">
-    <div class="board-work-head"><h3>${esc(poll.question)}</h3>
-      <span class="board-work-status">${result ? "Closed" : "Open"}</span></div>
-    <p class="small">${poll.submitted_count} / ${poll.eligible_count} ballots submitted ·
-      ${result ? "Closed" : "Closes"} ${esc(new Date((poll.closed_at ?? poll.closes_at) * 1000).toLocaleString())}</p>
-    ${poll.can_vote ? `<form class="board-work-actions" data-poll-ballot="${esc(poll.key)}">
+  return `<article class="shared-task-card poll-card">
+    <div class="shared-task-head"><h3>${esc(poll.question)}</h3>
+      <span class="task-state${result ? " done" : ""}">${result ? "Closed" : "Open"}</span></div>
+    <div class="shared-task-meta"><span>${poll.submitted_count} / ${poll.eligible_count} ballots submitted</span>
+      <span>${result ? "Closed" : "Closes"} ${esc(new Date((poll.closed_at ?? poll.closes_at) * 1000).toLocaleString())}</span></div>
+    ${poll.can_vote ? `<form class="shared-task-actions poll-ballot" data-poll-ballot="${esc(poll.key)}">
       <select name="option" aria-label="Ballot choice" required><option value="">Choose an option</option>
         ${options.map(option => `<option value="${option.id}">${esc(option.label)}</option>`).join("")}</select>
       <button class="btn small" type="submit">Submit ballot</button></form>`
-      : `<ul>${options.map(option => `<li>${esc(option.label)}${result ? ` · ${option.votes}` : ""}</li>`).join("")}</ul>`}
-    ${result ? `<strong>${esc(outcome)}</strong>` : `<p class="small">${poll.voted ? "Ballot submitted. " : ""}Results are sealed until close.</p>`}
-    ${poll.can_close ? `<button class="btn ghost small" data-poll-close="${esc(poll.key)}">Close poll</button>` : ""}
+      : `<ul class="poll-options">${options.map(option => `<li><span>${esc(option.label)}</span>${result ? `<strong>${option.votes}</strong>` : ""}</li>`).join("")}</ul>`}
+    <div class="shared-task-actions">
+      ${result ? `<strong>${esc(outcome)}</strong>` : `<span class="small">${poll.voted ? "Ballot submitted. " : ""}Results are sealed until close.</span>`}
+      ${poll.can_close ? `<button class="linkish" data-poll-close="${esc(poll.key)}">Close poll</button>` : ""}
+    </div>
   </article>`;
 }
 
 async function refreshChannelWork(panel) {
   const request = ++panel.request;
-  const {base, offset, type} = panel;
+  const {base, offset, type, key} = panel;
   try {
-    const page = await api("GET", `${base}?offset=${offset}`);
+    const page = key ? {items: [await api("GET", `${base}/${key}`)], next_offset: null}
+      : await api("GET", `${base}?offset=${offset}`);
     if (state.panel !== panel || request !== panel.request) return;
     const signature = JSON.stringify(page);
     if (signature === panel.signature) return;
@@ -5689,13 +5713,13 @@ async function refreshChannelWork(panel) {
   }
 }
 
-function openChannelWork(type, offset = 0) {
+function openChannelWork(type, offset = 0, key = null) {
   const channel = state.current;
   if (!channel || channel.kind === "dm") return;
-  const panel = state.panel = {type, channel, offset, base: `/channels/${channel.id}/${type}`, request: 0};
+  const panel = state.panel = {type, channel, offset, key, base: `/channels/${channel.id}/${type}`, request: 0};
   openPanel(type, type === "runs" ? "Runs" : "Polls", "#" + channel.name);
-  const create = type === "polls" && canWriteHere(channel) ? `
-    <details id="create-channel-poll"><summary>Create poll</summary>
+  const create = type === "polls" && !key && canWriteHere(channel) ? `
+    <details id="create-channel-poll"><summary class="btn ghost small">Create poll</summary>
       <form><label>Question<input name="question" required maxlength="400"></label>
         <label>Options, one per line<textarea name="options" required rows="3"></textarea></label>
         <label>Deadline<input name="deadline" required type="datetime-local"></label>
@@ -5707,8 +5731,8 @@ function openChannelWork(type, offset = 0) {
   $("panel-scroll").innerHTML = `<div class="pad">${create}<div id="board-work-error" role="alert"></div>
     <div id="board-work-list"><div class="empty">Loading…</div></div>
     <nav class="board-work-pager" aria-label="${type} pages">
-      <button class="btn ghost small" id="board-work-prev" ${offset ? "" : "disabled"}>Newer</button>
-      <button class="btn ghost small" id="board-work-next" disabled>Older</button>
+      <button class="btn ghost small" id="board-work-prev" ${offset || key ? "" : "disabled"}>${key ? "All polls" : "Newer"}</button>
+      <button class="btn ghost small${key ? " hidden" : ""}" id="board-work-next" disabled>Older</button>
       <button class="linkish" id="board-work-refresh">Refresh</button>
     </nav></div>`;
   const error = $("board-work-error"), list = $("board-work-list");

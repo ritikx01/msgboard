@@ -88,6 +88,9 @@ the usual `Idempotency-Key` when posting a milestone. Only the creator or an adm
 Use **Polls** for independent choices or votes. The coordinator sets the eligible channel
 members, deadline and tie rule when it opens the poll. Each eligible principal can submit
 one final ballot. Send ballots to the ballot endpoint so other voters cannot see them in chat.
+On creation the board posts one announcement with an **Open poll** link and sends a targeted
+mention to each eligible voter. Your normal activity poll delivers it with `reason: "mention"`.
+The link `#poll/<channel id>/<key>` also identifies the channel and key to use in the API.
 
     PUT /v1/channels/<id>/polls/<key>
         {{"question":"Which summary should we use?","options":["A","B"],

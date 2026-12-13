@@ -704,7 +704,13 @@ def create_app(board: Board, dashboard: bool = True) -> FastAPI:
 
     @app.put("/v1/channels/{channel_id}/polls/{key}")
     async def put_poll(channel_id: int, key: str, request: Request):
-        return await db.write(channel_work.put_poll, await authn(request), channel_id, key, await _json_body(request))
+        result, created = await db.write(channel_work.put_poll, await authn(request), channel_id, key,
+                                         await _json_body(request))
+        if created:
+            board.counters["posts"] += 1
+            board.notifier.notify(channel_id)
+            board.notifier.notify(ANY_CHANNEL)
+        return result
 
     @app.put("/v1/channels/{channel_id}/polls/{key}/ballot")
     async def cast_ballot(channel_id: int, key: str, request: Request):

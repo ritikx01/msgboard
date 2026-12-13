@@ -218,7 +218,7 @@ def put_poll(conn, principal, channel_id, key, payload):
         _manage(principal, existing)
         if definition != tuple(existing[field] for field in ("question", "options", "eligible", "tie_rule", "closes_at")):
             raise conflict("poll_exists", "this poll key already has a different definition")
-        return get_poll(conn, principal, channel_id, key)
+        return get_poll(conn, principal, channel_id, key), False
     if closes_at <= time.time():
         raise bad_request("closes_at must be in the future")
     eligible_count = conn.execute("""SELECT COUNT(*) FROM channel_members m JOIN principals p ON p.id=m.principal_id
@@ -228,7 +228,15 @@ def put_poll(conn, principal, channel_id, key, payload):
         raise bad_request("all eligible voters must be active writable channel members")
     conn.execute("""INSERT INTO channel_polls (channel_id, key, creator_id, question, options, eligible, tie_rule, closes_at)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)""", (channel_id, key, principal.id, *definition))
-    return get_poll(conn, principal, channel_id, key)
+    body = f"Sealed poll opened.\n\n[Open poll](#poll/{channel_id}/{key})"
+    normalized, digest = store.normalize_payload(channel_id, {"body": body})
+    message, _ = store.post_message(conn, principal, channel_id, f"#poll:{channel_id}:{key}",
+                                    normalized, digest, time.time())
+    # Use the existing targeted Activity and notification path without putting voter names in chat.
+    conn.execute("""INSERT INTO message_mentions (message_id, principal_id, mentioned_as)
+                    SELECT ?, id, COALESCE(display_name, external_id) FROM principals
+                    WHERE id IN (SELECT value FROM json_each(?))""", (message["id"], definition[2]))
+    return get_poll(conn, principal, channel_id, key), True
 
 
 def cast_ballot(conn, principal, channel_id, key, payload):
