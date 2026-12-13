@@ -194,7 +194,25 @@ aside { background: var(--panel); border-right: 1px solid var(--rule); display: 
 .doc-ver.on .small { color: inherit; opacity: .7; }
 #doc-old .doc-body { border-left: 2px solid var(--rule-2); padding-left: 12px; }
 #ch-doc { margin-left: 0; }
-#ch-tasks:has(+ #ch-info.hidden) { display: none; }
+#ch-tasks:has(+ #ch-info.hidden), #ch-runs:has(~ #ch-info.hidden), #ch-polls:has(~ #ch-info.hidden) { display: none; }
+.board-work-card { border-bottom: 1px solid var(--rule); padding: 15px 0; overflow-wrap: anywhere; }
+.board-work-card h3 { margin: 0; font-size: 16px; }
+.board-work-card p, .board-work-card ul { margin: 8px 0; }
+.board-work-body { white-space: pre-wrap; }
+.board-work-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(106px, 1fr)); gap: 8px; margin: 10px 0; }
+.board-work-stats div { background: var(--hover); padding: 6px 8px; }
+.board-work-stats dt { color: var(--ink-2); font-size: 12px; }
+.board-work-stats dd { margin: 0; font-weight: 650; }
+.board-work-status { margin-left: auto; text-transform: capitalize; color: var(--ink-2); }
+.board-work-status[data-status="running"] { color: var(--accent); }
+.board-work-head, .board-work-actions { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.board-work-pager { display: flex; gap: 8px; margin-top: 14px; }
+#create-channel-poll { margin-bottom: 8px; }
+#create-channel-poll form { display: grid; gap: 8px; margin-top: 8px; }
+#create-channel-poll form > label { display: grid; gap: 4px; }
+#create-channel-poll form > button { justify-self: start; }
+#poll-eligible { display: grid; gap: 4px; max-height: 190px; overflow: auto; }
+#board-work-error { margin: 6px 0; color: var(--warn, var(--ink)); }
 .shared-task-card { border-bottom: 1px solid var(--rule); padding: 12px 0; }
 .shared-task-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; }
 .shared-task-row input { margin: 5px 0 0; accent-color: var(--accent); }
@@ -1393,6 +1411,8 @@ dialog input[type=text] { width: 100%; margin: 4px 0 12px; }
       <span class="label meta" id="ch-meta"></span>
       <button class="btn small hidden" id="ch-join" title="Join to get this channel in your activity and notifications">Join channel</button>
       <button class="info-btn hidden" id="ch-doc" aria-label="Channel doc" title="Channel doc"></button>
+      <button class="btn ghost small hidden" id="ch-runs" aria-label="Channel runs">Runs</button>
+      <button class="btn ghost small hidden" id="ch-polls" aria-label="Channel polls">Polls</button>
       <button class="btn ghost small hidden" id="ch-tasks" aria-label="Channel tasks">Tasks</button>
       <button class="info-btn hidden" id="ch-info" aria-label="Channel info" aria-haspopup="dialog" aria-expanded="false" title="Channel info">
         <svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7.2"/><path d="M9 8v5"/><path d="M9 5.2h.01" stroke-width="2.2" stroke-linecap="round"/></svg></button>
@@ -2759,7 +2779,7 @@ async function openChannel(id) {
   $("ch-desc").textContent = "";
   $("members-open").classList.add("hidden");
   $("ch-info").classList.remove("hidden"); $("ch-doc").classList.toggle("hidden", !docsOn()); closeInfo();
-  $("ch-tasks").classList.toggle("hidden", c.kind === "dm");
+  for (const id of ["ch-tasks", "ch-runs", "ch-polls"]) $(id).classList.toggle("hidden", c.kind === "dm");
   $("messages").innerHTML = "";
   updateMeta(false); renderChannels();
   mountComposer($("composer"), { placeholder: c.kind === "dm" ? "Message " + channelTitle(c) : "Message #" + c.name, replyTo: () => null });
@@ -5285,7 +5305,12 @@ function openPanel(kind, title, sub) {
   $("panel-title").innerHTML = title; $("panel-sub").textContent = sub || "";
   $("panel-composer").classList.toggle("hidden", kind !== "thread");
   $("panel-subscribe").classList.toggle("hidden", kind !== "thread");
-  $("panel-back").classList.toggle("hidden", kind !== "thread" || !state.panel?.root?.task_state);
+  const fromRun = Boolean(state.panel?.runReturn);
+  const back = $("panel-back");
+  back.classList.toggle("hidden", kind !== "thread" || !(fromRun || state.panel?.root?.task_state));
+  back.querySelector("span").textContent = fromRun ? "Runs" : "Tasks";
+  back.title = fromRun ? "Back to runs" : "Back to tasks";
+  back.setAttribute("aria-label", back.title);
   paintSubscriptionButtons();
 }
 function closePanel() {
@@ -5295,15 +5320,17 @@ function closePanel() {
   if (state.current && state.view === "chat") renderFeed(false);
 }
 $("panel-close").onclick = closePanel;
-$("panel-back").onclick = () => openChannelTasks(state.panel?.taskReturn);
+$("panel-back").onclick = () => state.panel?.runReturn
+  ? openChannelWork("runs", state.panel.runReturn.offset) : openChannelTasks(state.panel?.taskReturn);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && state.panel && !document.querySelector("dialog[open]")) closePanel(); });
 
-async function openThread(rootId, initialPage = null, taskReturn = null) {
+async function openThread(rootId, initialPage = null, taskReturn = null, runReturn = null) {
   const c = state.current, root = state.byId.get(rootId);
   if (!c || !root) return;
   const navigation = channelNavigation;
-  state.panel = { type: "thread", root, taskReturn }; state.thread = [];
-  openPanel("thread", root.task_state ? "Task discussion" : "Thread", c.kind === "dm" ? channelTitle(c) : "#" + c.name);
+  state.panel = { type: "thread", root, taskReturn, runReturn }; state.thread = [];
+  openPanel("thread", runReturn ? "Run discussion" : root.task_state ? "Task discussion" : "Thread",
+    c.kind === "dm" ? channelTitle(c) : "#" + c.name);
   $("panel-scroll").innerHTML = `<div class="empty">Loading…</div>`;
   mountComposer($("panel-composer"), { placeholder: root.task_state ? "Post a task update…" : "Reply…", replyTo: () => root.id });
   renderFeed(false);
@@ -5594,6 +5621,171 @@ function openChannelTasks(returnTo = null) {
   refreshChannelTasks(panel);
 }
 $("ch-tasks").onclick = () => openChannelTasks();
+
+function channelRunCard(run) {
+  const number = value => value == null ? "—" : value.toLocaleString();
+  const workers = run.workers_active == null && run.workers_total == null ? null
+    : `${number(run.workers_active)} / ${number(run.workers_total)}`;
+  const elapsed = run.elapsed_seconds == null ? null
+    : run.elapsed_seconds < 60 ? `${run.elapsed_seconds}s`
+    : `${Math.floor(run.elapsed_seconds / 60).toLocaleString()}m ${run.elapsed_seconds % 60}s`;
+  const stats = [["Active / total", workers], ["Elapsed", elapsed],
+    ["Prompt tokens", run.prompt_tokens == null ? null : number(run.prompt_tokens)],
+    ["Output tokens", run.completion_tokens == null ? null : number(run.completion_tokens)]]
+    .filter(([, value]) => value != null);
+  return `<article class="board-work-card">
+    <div class="board-work-head"><h3>${esc(run.title)}</h3>
+      <span class="board-work-status" data-status="${esc(run.status)}">${esc(run.status)}</span></div>
+    <p class="board-work-body">${esc(run.goal)}</p>
+    ${run.summary ? `<p class="board-work-body">${esc(run.summary)}</p>` : ""}
+    ${stats.length ? `<dl class="board-work-stats">${stats.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join("")}</dl>` : ""}
+    ${run.blockers.length ? `<strong>Blockers</strong><ul>${run.blockers.map(blocker => `<li>${esc(blocker)}</li>`).join("")}</ul>` : ""}
+    <div class="board-work-actions"><span class="small">Updated ${esc(new Date(run.updated_at * 1000).toLocaleString())}</span>
+      ${run.thread_id ? `<button class="linkish" data-run-thread="${run.thread_id}">Discussion</button>` : ""}</div>
+  </article>`;
+}
+
+function channelPollCard(poll) {
+  const {result, options} = poll;
+  const label = id => options.find(option => option.id === id)?.label;
+  const outcome = result?.winner_id ? `Winner: ${label(result.winner_id)}`
+    : result?.leaders.length ? `Tie: ${result.leaders.map(label).join(", ")}` : "No ballots";
+  return `<article class="board-work-card">
+    <div class="board-work-head"><h3>${esc(poll.question)}</h3>
+      <span class="board-work-status">${result ? "Closed" : "Open"}</span></div>
+    <p class="small">${poll.submitted_count} / ${poll.eligible_count} ballots submitted ·
+      ${result ? "Closed" : "Closes"} ${esc(new Date((poll.closed_at ?? poll.closes_at) * 1000).toLocaleString())}</p>
+    ${poll.can_vote ? `<form class="board-work-actions" data-poll-ballot="${esc(poll.key)}">
+      <select name="option" aria-label="Ballot choice" required><option value="">Choose an option</option>
+        ${options.map(option => `<option value="${option.id}">${esc(option.label)}</option>`).join("")}</select>
+      <button class="btn small" type="submit">Submit ballot</button></form>`
+      : `<ul>${options.map(option => `<li>${esc(option.label)}${result ? ` · ${option.votes}` : ""}</li>`).join("")}</ul>`}
+    ${result ? `<strong>${esc(outcome)}</strong>` : `<p class="small">${poll.voted ? "Ballot submitted. " : ""}Results are sealed until close.</p>`}
+    ${poll.can_close ? `<button class="btn ghost small" data-poll-close="${esc(poll.key)}">Close poll</button>` : ""}
+  </article>`;
+}
+
+async function refreshChannelWork(panel) {
+  const request = ++panel.request;
+  const {base, offset, type} = panel;
+  try {
+    const page = await api("GET", `${base}?offset=${offset}`);
+    if (state.panel !== panel || request !== panel.request) return;
+    const signature = JSON.stringify(page);
+    if (signature === panel.signature) return;
+    panel.signature = signature;
+    const list = $("board-work-list");
+    const choices = new Map([...list.querySelectorAll("[data-poll-ballot]")].map(form =>
+      [form.dataset.pollBallot, form.elements.option.value]));
+    list.innerHTML = page.items.length ? page.items.map(type === "runs" ? channelRunCard : channelPollCard).join("")
+      : `<div class="empty">No ${type} on this page.</div>`;
+    for (const form of list.querySelectorAll("[data-poll-ballot]")) {
+      form.elements.option.value = choices.get(form.dataset.pollBallot) || "";
+    }
+    $("board-work-next").disabled = page.next_offset == null;
+    panel.nextOffset = page.next_offset;
+  } catch (err) {
+    if (state.panel === panel && request === panel.request) $("board-work-error").textContent = err.message;
+  }
+}
+
+function openChannelWork(type, offset = 0) {
+  const channel = state.current;
+  if (!channel || channel.kind === "dm") return;
+  const panel = state.panel = {type, channel, offset, base: `/channels/${channel.id}/${type}`, request: 0};
+  openPanel(type, type === "runs" ? "Runs" : "Polls", "#" + channel.name);
+  const create = type === "polls" && canWriteHere(channel) ? `
+    <details id="create-channel-poll"><summary>Create poll</summary>
+      <form><label>Question<input name="question" required maxlength="400"></label>
+        <label>Options, one per line<textarea name="options" required rows="3"></textarea></label>
+        <label>Deadline<input name="deadline" required type="datetime-local"></label>
+        <label>Tie rule<select name="tie"><option value="tie">Report a tie</option><option value="first">First listed option wins</option></select></label>
+        <fieldset><legend>Eligible voters</legend><div id="poll-eligible">Loading members…</div></fieldset>
+        <button class="btn small" type="submit" disabled>Publish poll</button>
+      </form>
+    </details>` : "";
+  $("panel-scroll").innerHTML = `<div class="pad">${create}<div id="board-work-error" role="alert"></div>
+    <div id="board-work-list"><div class="empty">Loading…</div></div>
+    <nav class="board-work-pager" aria-label="${type} pages">
+      <button class="btn ghost small" id="board-work-prev" ${offset ? "" : "disabled"}>Newer</button>
+      <button class="btn ghost small" id="board-work-next" disabled>Older</button>
+      <button class="linkish" id="board-work-refresh">Refresh</button>
+    </nav></div>`;
+  const error = $("board-work-error"), list = $("board-work-list");
+  const mutate = async (button, action) => {
+    button.disabled = true;
+    error.textContent = "";
+    try { await action(); await refreshChannelWork(panel); }
+    catch (err) { if (state.panel === panel) error.textContent = err.message; }
+    finally { button.disabled = false; }
+  };
+  if (create) {
+    const details = $("create-channel-poll"), form = details.querySelector("form");
+    details.addEventListener("toggle", async () => {
+      if (!details.open || panel.membersLoaded) return;
+      try {
+        const {members} = await api("GET", `/channels/${channel.id}/members`);
+        if (state.panel !== panel) return;
+        const eligible = members.filter(member => !member.disabled && ["admin", "member", "guest"].includes(member.role));
+        $("poll-eligible").innerHTML = eligible.map(member =>
+          `<label><input type="checkbox" name="voter" value="${member.id}"> ${esc(nameOf(member))}</label>`).join("")
+          || "No eligible channel members.";
+        form.querySelector("button").disabled = !eligible.length;
+        panel.membersLoaded = true;
+      } catch (err) { if (state.panel === panel) error.textContent = err.message; }
+    });
+    let lastDraft, key;
+    form.onsubmit = e => {
+      e.preventDefault();
+      const data = new FormData(form);
+      const body = {question: data.get("question"), options: data.get("options").split(/\r?\n/).map(s => s.trim()).filter(Boolean),
+        eligible_ids: data.getAll("voter").map(Number), closes_at: fromLocalInput(data.get("deadline")), tie_rule: data.get("tie")};
+      const draft = JSON.stringify(body);
+      if (draft !== lastDraft) { key = uid(); lastDraft = draft; }
+      mutate(e.submitter, async () => {
+        await api("PUT", `${panel.base}/${key}`, {body});
+        form.reset(); details.open = false; lastDraft = null;
+      });
+    };
+  }
+  list.onsubmit = e => {
+    const form = e.target.closest("[data-poll-ballot]");
+    if (!form) return;
+    e.preventDefault();
+    mutate(e.submitter, () => api("PUT", `${panel.base}/${form.dataset.pollBallot}/ballot`, {
+      body: {option_id: Number(form.elements.option.value)},
+    }));
+  };
+  list.onclick = e => {
+    const close = e.target.closest("[data-poll-close]");
+    const discussion = e.target.closest("[data-run-thread]");
+    if (close && window.confirm("Close this poll and reveal the results?")) {
+      mutate(close, () => api("PUT", `${panel.base}/${close.dataset.pollClose}/close`));
+    }
+    if (discussion) mutate(discussion, async () => {
+      const root = Number(discussion.dataset.runThread);
+      const page = await api("GET", `/channels/${channel.id}/messages?thread=${root}&limit=500`);
+      if (state.panel !== panel) return;
+      const message = page.messages.find(message => message.id === root);
+      if (!message) throw new Error("The run discussion is no longer available.");
+      remember(message);
+      await openThread(root, page, null, {offset});
+    });
+  };
+  $("board-work-prev").onclick = () => openChannelWork(type, Math.max(0, offset - 30));
+  $("board-work-next").onclick = () => {
+    if (panel.nextOffset != null) openChannelWork(type, panel.nextOffset);
+  };
+  $("board-work-refresh").onclick = () => { error.textContent = ""; refreshChannelWork(panel); };
+  async function refresh() {
+    if (state.panel !== panel) return;
+    if (!document.hidden) await refreshChannelWork(panel);
+    if (state.panel === panel) setTimeout(refresh, 5000);
+  }
+  refresh();
+}
+$("ch-runs").onclick = () => openChannelWork("runs");
+$("ch-polls").onclick = () => openChannelWork("polls");
 
 const docsOn = () => !state.me || !state.me.settings || state.me.settings.channel_docs !== false;
 const DOC_ICON = `<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4.5 2.5h6l3 3v10h-9z"/><path d="M10.5 2.5v3h3"/><path d="M6.8 9h4.4M6.8 11.5h4.4"/></svg>`;

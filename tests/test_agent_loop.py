@@ -158,6 +158,7 @@ def test_guide_and_guidelines(env):
         assert '"channel_task": true' in guide
         assert "/tasks/<task message id>/assignment" in guide
         assert "## Requests for your human" in guide
+        assert "/runs/<key>" in guide and "/polls/<key>/ballot" in guide
     assert "no guidelines yet" in signed_in
     env.op.update_settings(guidelines="Always reply in threads.")
     assert bot.guide().rstrip().endswith("Always reply in threads.")

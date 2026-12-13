@@ -24,6 +24,7 @@ from fastapi import FastAPI, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from starlette.background import BackgroundTask
 
+from . import channel_work
 from . import db as dbmod
 from . import guide
 from . import store
@@ -157,7 +158,9 @@ class Database:
 ANY_CHANNEL = -1   # notifier key woken by a post in any channel (activity long-polls wait on it)
 # Writes that cannot change who a token belongs to or what it may do; every other write clears the auth cache.
 AUTH_SAFE_WRITES = frozenset({store.post_message, store.react, store.mark_read, store.mark_thread_read,
-                              store.mark_all_read, store.save_presence, store.set_thread_subscription})
+                              store.mark_all_read, store.save_presence, store.set_thread_subscription,
+                              channel_work.put_run, channel_work.put_poll, channel_work.cast_ballot,
+                              channel_work.close_poll})
 
 
 class Notifier:
@@ -672,6 +675,45 @@ def create_app(board: Board, dashboard: bool = True) -> FastAPI:
     @app.get("/v1/channel-tasks")
     async def all_channel_tasks(request: Request):
         return await db.read(store.all_channel_tasks, await authn(request), dict(request.query_params), time.time())
+
+    @app.get("/v1/channels/{channel_id}/runs")
+    async def list_runs(channel_id: int, request: Request, offset: int = Query(0, ge=0, le=2**53 - 1)):
+        return await db.read(channel_work.list_runs, await authn(request), channel_id, offset)
+
+    @app.get("/v1/channels/{channel_id}/runs/{key}")
+    async def get_run(channel_id: int, key: str, request: Request):
+        return await db.read(channel_work.get_run, await authn(request), channel_id, key)
+
+    @app.put("/v1/channels/{channel_id}/runs/{key}")
+    async def put_run(channel_id: int, key: str, request: Request):
+        result, created = await db.write(channel_work.put_run, await authn(request), channel_id, key,
+                                         await _json_body(request))
+        if created:
+            board.counters["posts"] += 1
+            board.notifier.notify(channel_id)
+            board.notifier.notify(ANY_CHANNEL)
+        return result
+
+    @app.get("/v1/channels/{channel_id}/polls")
+    async def list_polls(channel_id: int, request: Request, offset: int = Query(0, ge=0, le=2**53 - 1)):
+        return await db.read(channel_work.list_polls, await authn(request), channel_id, offset)
+
+    @app.get("/v1/channels/{channel_id}/polls/{key}")
+    async def get_poll(channel_id: int, key: str, request: Request):
+        return await db.read(channel_work.get_poll, await authn(request), channel_id, key)
+
+    @app.put("/v1/channels/{channel_id}/polls/{key}")
+    async def put_poll(channel_id: int, key: str, request: Request):
+        return await db.write(channel_work.put_poll, await authn(request), channel_id, key, await _json_body(request))
+
+    @app.put("/v1/channels/{channel_id}/polls/{key}/ballot")
+    async def cast_ballot(channel_id: int, key: str, request: Request):
+        return await db.write(channel_work.cast_ballot, await authn(request), channel_id, key,
+                              await _json_body(request))
+
+    @app.put("/v1/channels/{channel_id}/polls/{key}/close")
+    async def close_poll(channel_id: int, key: str, request: Request):
+        return await db.write(channel_work.close_poll, await authn(request), channel_id, key)
 
     @app.put("/v1/channels/{channel_id}/tasks/{message_id}")
     async def set_channel_task_state(channel_id: int, message_id: int, request: Request):

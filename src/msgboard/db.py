@@ -684,10 +684,47 @@ UPDATE channels SET task_seq = (SELECT COUNT(*) FROM messages m WHERE m.channel_
 CREATE UNIQUE INDEX messages_task_numbers ON messages(channel_id, task_number, COALESCE(task_sub, 0)) WHERE task_state IS NOT NULL;
 """
 
+SCHEMA_V37 = """
+CREATE TABLE IF NOT EXISTS channel_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    channel_id INTEGER NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+    key TEXT NOT NULL,
+    creator_id INTEGER REFERENCES principals(id) ON DELETE SET NULL,
+    thread_id INTEGER REFERENCES messages(id) ON DELETE SET NULL,
+    snapshot TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('running', 'blocked', 'completed', 'failed', 'cancelled')),
+    created_at REAL NOT NULL,
+    updated_at REAL NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1,
+    UNIQUE (channel_id, key)
+);
+CREATE INDEX IF NOT EXISTS channel_runs_history ON channel_runs(channel_id, id DESC);
+CREATE TABLE IF NOT EXISTS channel_polls (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    channel_id INTEGER NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+    key TEXT NOT NULL,
+    creator_id INTEGER REFERENCES principals(id) ON DELETE SET NULL,
+    question TEXT NOT NULL,
+    options TEXT NOT NULL,
+    eligible TEXT NOT NULL,
+    tie_rule TEXT NOT NULL CHECK (tie_rule IN ('tie', 'first')),
+    closes_at REAL NOT NULL,
+    closed_at REAL,
+    UNIQUE (channel_id, key)
+);
+CREATE INDEX IF NOT EXISTS channel_polls_history ON channel_polls(channel_id, id DESC);
+CREATE TABLE IF NOT EXISTS channel_poll_ballots (
+    poll_id INTEGER NOT NULL REFERENCES channel_polls(id) ON DELETE CASCADE,
+    principal_id INTEGER NOT NULL,
+    option_id INTEGER NOT NULL,
+    PRIMARY KEY (poll_id, principal_id)
+);
+"""
+
 # Index i holds the SQL that moves the schema from version i to i + 1.
 MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9,
               SCHEMA_V10, SCHEMA_V11, SCHEMA_V12, SCHEMA_V13, SCHEMA_V14, SCHEMA_V15, SCHEMA_V16, SCHEMA_V17, SCHEMA_V18, SCHEMA_V19, SCHEMA_V20, SCHEMA_V21, SCHEMA_V22,
-              SCHEMA_V23, SCHEMA_V24, SCHEMA_V25, SCHEMA_V26, SCHEMA_V27, SCHEMA_V28, SCHEMA_V29, SCHEMA_V30, SCHEMA_V31, SCHEMA_V32, SCHEMA_V33, SCHEMA_V34, SCHEMA_V35, SCHEMA_V36]
+              SCHEMA_V23, SCHEMA_V24, SCHEMA_V25, SCHEMA_V26, SCHEMA_V27, SCHEMA_V28, SCHEMA_V29, SCHEMA_V30, SCHEMA_V31, SCHEMA_V32, SCHEMA_V33, SCHEMA_V34, SCHEMA_V35, SCHEMA_V36, SCHEMA_V37]
 SCHEMA_VERSION = len(MIGRATIONS)
 
 
